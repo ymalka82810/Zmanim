@@ -267,14 +267,30 @@ $('tplBoxes').addEventListener('click', e => {
     } else { editCandidateText(+b.dataset.c); return; }
   }
   if (b.dataset.s != null) { focusSlot(+b.dataset.s); return; }
-  const c = st.candidates[+b.dataset.c];
+  const c = withMarks(st.candidates[+b.dataset.c]);
   st.slots.push({ box: c.box, kind: 'text', text: c.old, old: c.old });
   renderBoxes(); focusSlot(st.slots.length - 1);
 });
 
+/**
+ * הטקסט שזוהה יחד עם סימני הפיסוק שצמודים אליו בשורה ("שבת שלום" + "!!!"): בקובץ הם פריטים נפרדים, אבל אזור
+ * שנוצר מהטקסט צריך לכלול אותם – כדי שיימחקו עם הטקסט הישן, וכדי שיופיעו בטקסט לעריכה
+ */
+function withMarks(c) {
+  const b = c.box, size = b.size || b.h * 0.72;
+  const glued = (st.marks || []).filter(m => Math.abs(lineBase(m.box) - lineBase(b)) < size * 0.45 &&
+    Math.max(m.box.x - (b.x + b.w), b.x - (m.box.x + m.box.w)) < size * 0.45);
+  if (!glued.length) return c;
+  // עברית: סימן משמאל לטקסט בא אחריו, וסימן מימין – לפניו
+  const left = glued.filter(m => m.box.x < b.x).sort((a, z) => z.box.x - a.box.x).map(m => m.old).join('');
+  const right = glued.filter(m => m.box.x >= b.x).sort((a, z) => z.box.x - a.box.x).map(m => m.old).join('');
+  const box = glued.reduce((u, m) => unionBox(u, m.box), b);
+  return { ...c, box: { ...box, size: b.size, baseline: b.baseline, font: b.font }, old: right + c.old + left };
+}
+
 /** יצירת אזור טקסט קבוע, בלחיצה על טקסט אפור שזוהה במצב "עריכת טקסט", או מחיקה שלו מהלוח */
 function editCandidateText(i) {
-  const c = st.candidates[i];
+  const c = withMarks(st.candidates[i]);
   openTextEdit({
     format: true,
     text: c.old,

@@ -174,6 +174,9 @@ export function markMargins(canvas, box) {
   let up = 0, down = 0;
   for (let y = top - 1, gap = 0; y >= 0 && gap <= gapMax; y--) { if (inkRow(y)) { up = top - y; gap = 0; } else gap++; }
   for (let y = bottom + 1, gap = 0; y < H && gap <= gapMax; y++) { if (inkRow(y)) { down = y - bottom; gap = 0; } else gap++; }
+  // דיו שממשיך עד סוף התחום שנבדק אינו ניקוד אלא השורה השכנה (שורה צפופה מעל או מתחת): לא מוחקים ממנה
+  if (up && inkRow(0) && y0 > 0) up = 0;
+  if (down && inkRow(H - 1) && y1 < canvas.height) down = 0;
   return { up, down };
 }
 
@@ -1223,9 +1226,24 @@ export async function templateCanvas(tpl, values) {
   for (const s of tpl.slots) {
     const b = s.box;
     if (!b || !b.size || b.baseline == null || s.kind === 'erase') continue;
-    if (!tpl.slots.some(o => o !== s && o.kind !== 'erase' && (hits(b, o.box) || hits(b, o.labelBox)))) continue;
+    // גם טקסט מהקובץ שלא סומן כאזור (שורת טלפון שמתחת לברכה): התיבה של הברכה מה-PDF יכולה להגיע עד אמצעו
+    const inside = k => k.x >= b.x - 1 && k.x + k.w <= b.x + b.w + 1 && k.y >= b.y - 1 && k.y + k.h <= b.y + b.h + 1;
+    if (!tpl.slots.some(o => o !== s && o.kind !== 'erase' && (hits(b, o.box) || hits(b, o.labelBox))) &&
+      !tpl.candidates.some(c => hits(b, c.box) && !inside(c.box))) continue;
     const r = tightBox(src, b);
     if (r) { Object.assign(b, r); b.tight = true; }
+  }
+  // סימני פיסוק שצמודים לטקסט בשורה ("שבת שלום!!!"): בקובץ הם פריטים נפרדים, ולכן אזור טקסט שנוצר מהטקסט שזוהה
+  // לא כולל אותם. הם מצורפים לאזור, כדי שיימחקו יחד עם הטקסט הישן ושטקסט חדש וארוך יותר לא יוקטן בגללם
+  for (const s of tpl.slots) {
+    const b = s.box;
+    if (!b || s.kind !== 'text' || s.labelBox || s.origin) continue;
+    const others = [...tpl.slots.filter(o => o !== s).flatMap(o => [o.box, o.labelBox]), ...tpl.candidates.map(c => c.box)]
+      .filter(k => k && !(Math.abs(k.x - b.x) < 1 && Math.abs(k.y - b.y) < 1));
+    for (const dir of [-1, 1]) {
+      const r = gluedMarks(src, b, dir, (s.style || {}).bg || '#ffffff', others);
+      if (r) { b.w += r.w; if (dir < 0) b.x -= r.w; }
+    }
   }
   // ניקוד מופרד שמעל האזור או מתחתיו נמחק יחד איתו
   // בתיבה שהותאמה לדיו אין מה להוסיף: מה שמעליה ומתחתיה הוא השורה השכנה (או קו של בועה), לא ניקוד
@@ -1846,6 +1864,44 @@ function freeBeside(src, b, dir, bg, max) {
     for (let y = 0; y < y1 - y0; y++) { const i = (y * RW + (x - x0)) * 4; if (dist([data[i], data[i + 1], data[i + 2]], c) > 70 && ++n > 1) return Math.abs(x - start); }
   }
   return Math.abs(end - start);
+}
+
+/**
+ * סימן פיסוק שצמוד לתיבה b מצד dir (-1 שמאלה, 1 ימינה): דיו צר וקרוב, שאחריו רווח של מילה לפחות, ושאינו טקסט אחר
+ * שזוהה (others). מחזיר { w } – כמה להרחיב את התיבה לכיוון הזה כדי לכלול אותו – או null
+ */
+function gluedMarks(src, b, dir, bg, others) {
+  const size = b.size || b.h * 0.72;
+  if (!(size > 0)) return null;
+  const y0 = Math.max(0, Math.floor(b.y)), y1 = Math.min(src.height, Math.ceil(b.y + b.h));
+  const edge = dir < 0 ? Math.floor(b.x) - 1 : Math.ceil(b.x + b.w);
+  const span = Math.ceil(size * 3.2);
+  const x0 = Math.max(0, dir < 0 ? edge - span : edge), x1 = Math.min(src.width, dir < 0 ? edge + 1 : edge + span);
+  if (x1 - x0 < 2 || y1 - y0 < 2) return null;
+  const RW = x1 - x0, data = src.getContext('2d', { willReadFrequently: true }).getImageData(x0, y0, RW, y1 - y0).data, c = rgb(bg);
+  const inkCol = x => {
+    if (x < x0 || x >= x1) return false;
+    let n = 0;
+    for (let y = 0; y < y1 - y0; y++) { const i = (y * RW + (x - x0)) * 4; if (dist([data[i], data[i + 1], data[i + 2]], c) > 70 && ++n > 1) return true; }
+    return false;
+  };
+  const limit = dir < 0 ? x0 - 1 : x1;
+  // הסימן צמוד: מתחיל בתוך רווח קטן מרווח בין מילים
+  let x = edge;
+  for (let k = 0; x !== limit && !inkCol(x); x += dir, k++) if (k > size * 0.45) return null;
+  if (x === limit) return null;
+  // סוף הסימן: אחריו רווח של מילה לפחות (או קצה העמוד)
+  const word = Math.ceil(size * 0.5);
+  let last = x, blank = 0;
+  for (x += dir; x !== limit && blank < word; x += dir) { if (inkCol(x)) { last = x; blank = 0; } else blank++; }
+  if (blank < word && x === limit && limit !== (dir < 0 ? -1 : src.width)) return null;
+  const w = Math.abs(last - edge) + 1;
+  if (w > size * 1.6) return null;
+  // טקסט אחר שזוהה (מילה קצרה, שעה) אינו סימן פיסוק
+  const lo = Math.min(edge, last), hi = Math.max(edge, last) + 1;
+  const mid = b.baseline != null ? b.baseline - size * 0.35 : b.y + b.h / 2;
+  if (others.some(k => k.x < hi && k.x + k.w > lo && k.y < mid && k.y + k.h > mid)) return null;
+  return { w: w + 1 };
 }
 
 /** תיבות של טקסט באותה שורה של האזור, מימינו או משמאלו (לא מעליו או מתחתיו, ולא הטקסט המקורי שלו) */
