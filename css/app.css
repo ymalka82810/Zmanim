@@ -123,6 +123,10 @@ fieldset.moadim .check { margin: 4px 0; font-weight: 400; }
 @media print { .luach-tools { display: none !important; } .luach [data-e] { outline: none !important; background: none !important; cursor: auto !important; } }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 16px 0; }
 .actions.left { justify-content: flex-start; }
+.share-caption { display: grid; gap: 6px; margin: 16px 0 0; }
+.share-caption label { font-size: .9rem; color: var(--muted, inherit); }
+.share-caption select, .share-caption textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: inherit; box-sizing: border-box; width: 100%; }
+.share-caption textarea { resize: vertical; }
 
 /* הלוח עצמו – נראה כמו דף מודפס, איכותי ומהודר */
 .luach { font-family: var(--f-body, inherit); color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px 26px; box-shadow: var(--sh-lg); position: relative; overflow: hidden; }
@@ -281,7 +285,7 @@ fieldset.moadim .check { margin: 4px 0; font-weight: 400; }
      יוצר main.wrap, ו-clone חוזר עליהם בכל עמוד */
   @page { margin: 0; }
   body { background: #fff; margin: 0; }
-  header,.tpl-list, .mix-offer, .tpl-new, .nav-occ, .actions, #welcome, footer, .toast, #view-settings, .community-panel { display: none !important; }
+  header,.tpl-list, .mix-offer, .tpl-new, .nav-occ, .actions, .share-caption, #welcome, footer, .toast, #view-settings, .community-panel { display: none !important; }
   main.wrap { max-width: none; width: auto; margin: 0; padding: 14mm; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   .luach { border: none; box-shadow: none; padding: 0; font-size: 18px; border-radius: 0; }
   .l-title { font-size: calc(2.4rem * var(--s-title, 1)); }

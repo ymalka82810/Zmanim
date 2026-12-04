@@ -130,6 +130,11 @@ try { if (sessionStorage.getItem('site.booted') && !/[?&]code=/.test(location.se
       <button type="button" id="luachEdit" aria-pressed="false">✎ עריכת טקסט</button>
     </div>
     <article id="luach" class="luach" aria-live="polite"></article>
+    <div class="share-caption">
+      <label for="captionTpl">טקסט להודעה בשיתוף תמונה</label>
+      <select id="captionTpl"></select>
+      <textarea id="captionText" rows="2" placeholder="אפשר גם לכתוב טקסט חופשי – הוא נשלח יחד עם התמונה"></textarea>
+    </div>
     <div class="actions">
       <button type="button" class="primary" id="shareImg">שיתוף תמונה</button>
       <button type="button" id="sharePdf">שיתוף PDF</button>

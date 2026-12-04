@@ -3,7 +3,7 @@
  * ועותק שלהן נשמר בדפדפן. הלוחות המאושרים נשמרים בקהילה (community.js).
  */
 
-import { CITIES, BASES, WHEN, WHEN_LABELS, APPLIES, ROUND, FONTS, THEMES, LAYOUTS, LAYOUTS_SHOWN, SIZE_PARTS, SIZES, PAPERS, ORIENTS, COLUMNS, pageOf, DEFAULT_CONFIG, DAY_APPLIES, BUILTIN, isBuiltin, newTemplate, designOf, activeDesign,
+import { CITIES, BASES, WHEN, WHEN_LABELS, APPLIES, ROUND, CAPTION_TEMPLATES, captionText, FONTS, THEMES, LAYOUTS, LAYOUTS_SHOWN, SIZE_PARTS, SIZES, PAPERS, ORIENTS, COLUMNS, pageOf, DEFAULT_CONFIG, DAY_APPLIES, BUILTIN, isBuiltin, newTemplate, designOf, activeDesign,
   prayerBases, fontFamilies, fontsHref, themeColors, normalize, loadConfig, saveConfig, clearConfig, TEXT_BASES } from './config.js';
 import { findOccasion, templateFor, periodFor, adjacentPeriod, adjacentToDate, periodAt, joinedTemplates, occasionParts, buildLuach, buildDaysLuach, dayPages, buildPoster } from './luach.js';
 import { MOADIM } from './moadim.js';
@@ -235,6 +235,7 @@ function renderPoster() {
   $('luach').classList.toggle('editing', boardEditing);
   $('luach').innerHTML = luachHtml(current, boardEditing);
   $('todayOcc').disabled = nearestPoster() === ev;
+  refreshCaption();
 }
 
 /** מעבר למודעה הבאה (dir=1) או הקודמת (dir=-1) לפי התאריך */
@@ -349,6 +350,7 @@ function renderLuach() {
   // "הקרוב" מחפש לפי התאריך של היום בכל הקטגוריות, ולכן הוא מושבת רק כשהלוח המוצג הוא של היום
   const now = periodAt(cfg, todayIn(cfg.tz));
   $('todayOcc').disabled = !!now && now.first === p.first && now.last === p.last;
+  refreshCaption();
 }
 
 /** שמירת עריכת טקסט בלוח של האתר: scope 'week' – רק ללוח הזה, 'always' – לתמיד בתבנית */
@@ -468,13 +470,44 @@ async function download(blob, name) {
   } catch (e) { toast('שמירת הקובץ נכשלה', true); }
 }
 
+/* טקסט להודעה בשיתוף תמונה: תבנית מוכנה (מתעדכנת לפי הלוח המוצג) או טקסט חופשי. הבחירה נשמרת במכשיר */
+const CAPTION_KEY = 'zmanim.caption';
+const CAPTION_NONE = '', CAPTION_FREE = 'free';
+let caption = { tpl: CAPTION_NONE, text: '' };
+try { const v = JSON.parse(localStorage.getItem(CAPTION_KEY)); if (v && typeof v.tpl === 'string') caption = { tpl: v.tpl, text: String(v.text || '') }; } catch (e) { /* אין גישה לאחסון */ }
+
+function captionFor(i) {
+  const t = CAPTION_TEMPLATES[i];
+  return t && current ? captionText(t[1], { 'כותרת': current.title, 'בית כנסת': (cfg.shul || '').trim() }) : '';
+}
+function refreshCaption() {
+  const sel = $('captionTpl'), box = $('captionText');
+  if (!sel.options.length) {
+    sel.innerHTML = '<option value="">ללא טקסט</option>' + CAPTION_TEMPLATES.map((t, i) => '<option value="' + i + '">' + esc(t[0]) + '</option>').join('') +
+      '<option value="free">טקסט חופשי</option>';
+  }
+  if (caption.tpl !== CAPTION_NONE && caption.tpl !== CAPTION_FREE && !CAPTION_TEMPLATES[caption.tpl]) caption = { tpl: CAPTION_NONE, text: '' };
+  sel.value = caption.tpl;
+  box.value = caption.tpl === CAPTION_FREE ? caption.text : caption.tpl === CAPTION_NONE ? '' : captionFor(caption.tpl);
+}
+function saveCaption() { try { localStorage.setItem(CAPTION_KEY, JSON.stringify(caption)); } catch (e) { /* אין גישה לאחסון */ } }
+$('captionTpl').onchange = () => { caption.tpl = $('captionTpl').value; saveCaption(); refreshCaption(); };
+$('captionText').oninput = () => {
+  // עריכה ידנית הופכת את הטקסט לחופשי, כדי שהתבנית לא תדרוס אותו כשעוברים ללוח אחר
+  caption = { tpl: CAPTION_FREE, text: $('captionText').value };
+  $('captionTpl').value = CAPTION_FREE;
+  saveCaption();
+};
+
 async function shareFile(kind) {
   if (!current) return;
+  // הטקסט נקרא בלחיצה עצמה (לפני ההמתנה לקובץ), והוא נשלח רק עם התמונה
+  const text = kind === 'png' ? $('captionText').value.trim() : '';
   let file;
   try { file = (await getFiles())[kind]; }
   catch (e) { toast('יצירת הקובץ נכשלה', true); return; }
   let r;
-  try { r = await NativeFiles.share({ file, title: current.title }); } catch (e) { r = 'unsupported'; }
+  try { r = await NativeFiles.share({ file, title: current.title, text }); } catch (e) { r = 'unsupported'; }
   if (r === 'unsupported') download(file, file.name);
 }
 $('shareImg').onclick = () => shareFile('png');
