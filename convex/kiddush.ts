@@ -97,6 +97,18 @@ export function occasionLine(b: Doc<"kiddushBookings">) {
 }
 
 type Cosponsor = NonNullable<Doc<"kiddushBookings">["cosponsors"]>[number];
+
+/** כל בעל קידוש עם הסיבות שלו: הנרשם ואחריו השותפים שאישרו. ההכרזה מציגה ליד כל אחד את הסיבה שלו */
+export function sponsorGroups(b: Doc<"kiddushBookings">) {
+  const occ = (list: { occasionType?: string; occasion: string; occasionSuffix?: string }[]) =>
+    list.filter((m) => m.occasion).map((m) => (m.occasionType || "לרגל") + " " + withSuffix(m.occasion, m.occasionSuffix));
+  return [
+    { name: sponsorLine(b), occasions: occ([b, ...(b.moreOccasions ?? [])]) },
+    ...(b.cosponsors ?? [])
+      .filter((c) => c.status === "confirmed")
+      .map((c) => ({ name: withSuffix(c.sponsorName, c.sponsorSuffix), occasions: occ(c.occasions ?? []) })),
+  ].filter((g) => g.name || g.occasions.length);
+}
 const MAX_COSPONSORS = 5;
 const cosponsorLine = (c: Cosponsor) => withSuffix(c.sponsorName, c.sponsorSuffix);
 const hasPendingCosponsor = (b: Doc<"kiddushBookings">) => (b.cosponsors ?? []).some((c) => c.status === "pending");
@@ -302,6 +314,8 @@ export const board = query({
           // כולל שותפים שאישרו, כך שכל מי שמציג את הלוח (שבוע, יומן, הדפסה) מציג אותם בלי שינוי
           sponsorLine: fullSponsorLine(b, by),
           // אותם שמות, כל אחד בנפרד – ללוח הזמנים, שמציג כל בעל קידוש בשורה משלו
+          // בעלי הקידוש עם הסיבה של כל אחד, להכרזה (לוח הקידושים ולוח הזמנים)
+          sponsorGroups: sponsorGroups(b),
           sponsorLines: [sponsorLine(b), ...(b.cosponsors ?? []).filter((c) => c.status === "confirmed").map(cosponsorLine)],
           occasionLine: occasionLine(b),
           cosponsors: seeAllPartners

@@ -293,6 +293,19 @@ function ruleTime(rule, ctx, seen = new Set()) {
  * אין אישור קידוש לתאריך – רק השורה הראשונה בנוסח הגבאי ("קידוש והתוועדות לאחר התפילה"), בלי "ע״י" ובלי שם.
  */
 const DEFAULT_KIDDUSH_HEADING = 'קידוש לאחר התפילה';
+/**
+ * שורות ההכרזה: כל בעל קידוש ואחריו הסיבות שלו ("ע״י משפחת לוי" / "לרגל …" / "וע״י משפחת כהן" / "לעילוי נשמת …").
+ * כשלכל בעלי הקידוש אותן סיבות בדיוק – קודם כל השמות ואז הסיבות פעם אחת.
+ */
+function kiddushGroupLines(groups, wrap, by) {
+  const line = (...parts) => parts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+  const key = g => g.occasions.join('\n');
+  const shared = groups.length > 1 && groups.every(g => key(g) === key(groups[0]));
+  let n = 0;
+  const name = g => g.name ? line(n++ && by ? 'ו' + by : by, wrap(g.name)) : '';
+  if (shared) return [...groups.map(name), ...groups[0].occasions.map(o => line(o))].filter(Boolean);
+  return groups.flatMap(g => [name(g), ...g.occasions.map(o => line(o))]).filter(Boolean);
+}
 function kiddushRow(rule, ctx) {
   const info = ctx.kiddush && ctx.kiddush.get(toYmd(ctx.day.day));
   if (!info) {
@@ -305,9 +318,14 @@ function kiddushRow(rule, ctx) {
   // כמה סיבות מגיעות מופרדות בירידת שורה, וכל אחת נשארת בשורה משלה
   const occasions = String(info.occasion || '').split('\n').map(o => line(o));
   // כל בעל קידוש בשורה משלו; מהשני ואילך עם וי״ו החיבור: "ע״י משפחת לוי" / "וע״י משפחת כהן"
-  const names = info.sponsorLines && info.sponsorLines.length ? info.sponsorLines : [info.sponsorName];
-  const sponsors = names.filter(Boolean).map((n, i) => line(i && info.by ? 'ו' + info.by : info.by, n));
-  const text = [line(info.heading), ...sponsors, ...occasions].filter(Boolean).join('\n');
+  let body;
+  if (info.sponsorGroups && info.sponsorGroups.length) {
+    body = kiddushGroupLines(info.sponsorGroups, n => n, info.by);
+  } else {
+    const names = info.sponsorLines && info.sponsorLines.length ? info.sponsorLines : [info.sponsorName];
+    body = [...names.filter(Boolean).map((n, i) => line(i && info.by ? 'ו' + info.by : info.by, n)), ...occasions];
+  }
+  const text = [line(info.heading), ...body].filter(Boolean).join('\n');
   return { text, key: 9998 };
 }
 

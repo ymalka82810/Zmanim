@@ -382,10 +382,17 @@ const announceValues = p => ({
   moreOccasions: [...document.querySelectorAll('#'+p+'OccMore .occ-row')].map(r => ({
     occasionType: r.querySelector('.occ-type').value, occasion: r.querySelector('.occ-text').value, occasionSuffix: r.querySelector('.occ-sfx').value }))
 });
+/** ההכרזה: כל בעל קידוש ואחריו הסיבות שלו. כשלכולם אותן סיבות – השמות ואז הסיבות פעם אחת (כמו js/luach.js) */
 function announceView(b){
-  const s = syn();
-  return `<div class="announce view"><div class="an-head">${esc(s.kiddushHeading)}</div>
-    ${b.sponsorLine?`<div>${s.kiddushBy?esc(s.kiddushBy)+' ':''}<b>${esc(b.sponsorLine)}</b></div>`:''}${b.occasionLine?`<div>${esc(b.occasionLine).replace(/\n/g,'<br>')}</div>`:''}</div>`;
+  const s = syn(), by = s.kiddushBy || '';
+  const groups = b.sponsorGroups || [];
+  const key = g => g.occasions.join('\n');
+  const shared = groups.length > 1 && groups.every(g => key(g) === key(groups[0]));
+  let n = 0;
+  const name = g => g.name ? `<div>${by ? esc(n++ ? 'ו'+by : by)+' ' : ''}<b>${esc(g.name)}</b></div>` : '';
+  const occ = list => list.map(o => `<div>${esc(o)}</div>`).join('');
+  const body = shared ? groups.map(name).join('') + occ(groups[0].occasions) : groups.map(g => name(g) + occ(g.occasions)).join('');
+  return `<div class="announce view"><div class="an-head">${esc(s.kiddushHeading)}</div>${body}</div>`;
 }
 
 /** שותפים שעוד לא אישרו, או כל השותפים למי שרשאי לראות אותם */
