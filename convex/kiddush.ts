@@ -388,7 +388,8 @@ export const register = mutation({
     const { userId, membership } = await requireMember(ctx, args.synagogueId);
     await requireFreeDate(ctx, args.synagogueId, args.dateKey);
     const fields = announceFields(args);
-    const cosponsors = await buildCosponsors(ctx, args.synagogueId, userId, args.cosponsors, true);
+    // שותף שנבחר מהקהילה צריך לאשר. שותף שנכתב רק בשמו (בלי חשבון) נחשב מאושר
+    const cosponsors = await buildCosponsors(ctx, args.synagogueId, userId, args.cosponsors, false);
     const phone = clip(args.phone, 20);
     // גבאי או רב לא צריכים לאשר רישום של עצמם
     const selfApproved = isManager(membership.role);
@@ -413,14 +414,15 @@ export const register = mutation({
       await ctx.db.patch(membership._id, { phone });
     }
     const sponsor = fields.sponsorName ? withSuffix(fields.sponsorName, fields.sponsorSuffix) : fields.occasion;
-    const partnersNote = cosponsors.length ? " (ממתין לאישור השותפים)" : "";
+    const partnersNote = cosponsors.some((c) => c.status === "pending") ? " (ממתין לאישור השותפים)" : "";
     await notify(ctx, args.synagogueId, userId, "managers", args.dateKey,
       selfApproved
         ? `${await userName(ctx, userId)} רשם קידוש ב${clip(args.label, 80)}: ${sponsor}${partnersNote}`
         : `בקשה חדשה לקידוש ב${clip(args.label, 80)}: ${sponsor}${partnersNote}`);
     const registrant = await publicName(ctx, userId);
     for (const c of cosponsors) {
-      await notify(ctx, args.synagogueId, userId, c.userId!, args.dateKey,
+      if (!c.userId) continue;
+      await notify(ctx, args.synagogueId, userId, c.userId, args.dateKey,
         `${registrant} הוסיף אותך כשותף לקידוש ב${clip(args.label, 80)}. יש לאשר או לדחות בלוח הקידושים.`);
     }
     return { status: selfApproved ? "approved" : "pending" };

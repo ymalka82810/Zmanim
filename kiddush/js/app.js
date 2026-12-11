@@ -396,7 +396,8 @@ function partnersHTML(b){
 }
 const MAX_CO = 5;
 function coRow(noAccount){
-  const opts = (noAccount ? '<option value="">ללא חשבון (רישום ידני)</option>' : '<option value="" disabled selected>בחירת שותף מהקהילה</option>')
+  // בחירה מהקהילה אינה חובה: אפשר רק לכתוב את שם השותף
+  const opts = '<option value="">'+(noAccount ? 'ללא חשבון (רישום ידני)' : 'בחירה מהקהילה (לא חובה)')+'</option>'
     + S.memberChoices.filter(m => noAccount || !m.isMe).map(m => `<option value="${esc(m.userId)}" data-name="${esc(m.name)}">${esc(m.name)}</option>`).join('');
   const by = syn().kiddushBy;
   return `<div class="co-row"><select data-co-member aria-label="חבר קהילה">${opts}</select>
@@ -410,7 +411,7 @@ function coRow(noAccount){
 function coHTML(p, noAccount){
   return `<div class="co-box" id="${p}Co" data-noacc="${noAccount?1:0}"><div class="co-list"></div>
     <button type="button" class="btn ghost" data-act="addCo" data-p="${p}">+ הוספת שותף לקידוש</button>
-    <p class="small muted">${noAccount ? 'שותף עם חשבון יקבל בקשה לאשר. שותף בלי חשבון יירשם כמאושר.' : 'כל שותף יקבל הודעה וצריך לאשר. עד שיאשר, שמו לא יופיע בהכרזה.'}</p></div>`;
+    <p class="small muted">${noAccount ? 'שותף עם חשבון יקבל בקשה לאשר. שותף בלי חשבון יירשם כמאושר.' : 'אפשר לבחור שותף מהקהילה או רק לכתוב את שמו. שותף שנבחר מהקהילה יקבל הודעה וצריך לאשר, ועד שיאשר שמו לא יופיע בהכרזה.'}</p></div>`;
 }
 const coPayload = p => [...document.querySelectorAll('#'+p+'Co .co-row')].map(r => {
   const userId = r.querySelector('[data-co-member]').value;
@@ -419,9 +420,7 @@ const coPayload = p => [...document.querySelectorAll('#'+p+'Co .co-row')].map(r 
   return { ...(userId ? { userId } : {}), sponsorName: r.querySelector('.co-name').value.trim(), sponsorSuffix: r.querySelector('.co-sfx').value, occasions };
 });
 function coError(p){
-  const noAcc = $('#'+p+'Co').dataset.noacc === '1';
   for (const c of coPayload(p)){
-    if (!noAcc && !c.userId) return 'נא לבחור את השותף מרשימת הקהילה';
     if (!c.sponsorName) return 'נא למלא את שם השותף';
   }
   return null;
