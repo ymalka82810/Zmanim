@@ -123,6 +123,10 @@ export default defineSchema({
           userId: v.optional(v.id("users")),
           sponsorName: v.string(),
           sponsorSuffix: v.optional(v.string()),
+          // סיבות הקידוש של השותף עצמו ("לרגל …", "לזכות …"), כמו של הנרשם
+          occasions: v.optional(
+            v.array(v.object({ occasionType: v.string(), occasion: v.string(), occasionSuffix: v.string() })),
+          ),
           status: v.union(v.literal("pending"), v.literal("confirmed")),
           respondedAt: v.optional(v.number()),
         }),

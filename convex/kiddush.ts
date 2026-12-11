@@ -85,12 +85,15 @@ export function sponsorLine(b: Doc<"kiddushBookings">) {
 export function occasionLine(b: Doc<"kiddushBookings">) {
   const one = (type: string | undefined, occasion: string, suffix: string | undefined) =>
     occasion ? (type || "לרגל") + " " + withSuffix(occasion, suffix) : "";
-  return [
+  // אחרי סיבות הנרשם באות סיבות השותפים שאישרו. סיבה זהה שכמה בעלי קידוש בחרו מופיעה פעם אחת
+  const lines = [
     one(b.occasionType, b.occasion, b.occasionSuffix),
     ...(b.moreOccasions ?? []).map((m) => one(m.occasionType, m.occasion, m.occasionSuffix)),
-  ]
-    .filter(Boolean)
-    .join("\n");
+    ...(b.cosponsors ?? [])
+      .filter((c) => c.status === "confirmed")
+      .flatMap((c) => (c.occasions ?? []).map((m) => one(m.occasionType, m.occasion, m.occasionSuffix))),
+  ].filter(Boolean);
+  return [...new Set(lines)].join("\n");
 }
 
 type Cosponsor = NonNullable<Doc<"kiddushBookings">["cosponsors"]>[number];
@@ -104,7 +107,12 @@ export function fullSponsorLine(b: Doc<"kiddushBookings">, by: string) {
   return lines.join(by ? ` ו${by} ` : " ו");
 }
 
-const cosponsorInput = v.object({ userId: v.optional(v.id("users")), sponsorName: v.string(), sponsorSuffix: v.optional(v.string()) });
+const cosponsorInput = v.object({
+  userId: v.optional(v.id("users")),
+  sponsorName: v.string(),
+  sponsorSuffix: v.optional(v.string()),
+  occasions: v.optional(v.array(occasionArg)),
+});
 const cosponsorArgs = v.optional(v.array(cosponsorInput));
 
 /** בדיקת השותפים מהטופס. ברישום של חבר קהילה כל שותף חייב להיות חבר קהילה (כדי שיוכל לאשר) */
@@ -112,7 +120,7 @@ async function buildCosponsors(
   ctx: QueryCtx,
   synagogueId: Id<"synagogues">,
   ownerId: Id<"users">,
-  input: { userId?: Id<"users">; sponsorName: string; sponsorSuffix?: string }[] | undefined,
+  input: { userId?: Id<"users">; sponsorName: string; sponsorSuffix?: string; occasions?: OccasionInput[] }[] | undefined,
   requireAccount: boolean,
   selfId?: Id<"users">,
 ): Promise<Cosponsor[]> {
@@ -145,10 +153,15 @@ async function buildCosponsors(
     } else if (requireAccount) {
       throw new ConvexError("יש לבחור את השותף מחברי הקהילה");
     }
+    if ((c.occasions?.length ?? 0) > MAX_OCCASIONS) {
+      throw new ConvexError(`אפשר להוסיף עד ${MAX_OCCASIONS} סיבות לכל שותף`);
+    }
+    const occasions = (c.occasions ?? []).map(checkOccasion).filter((o) => o.occasion);
     out.push({
       ...(c.userId ? { userId: c.userId } : {}),
       sponsorName,
       sponsorSuffix,
+      ...(occasions.length ? { occasions } : {}),
       // גבאי שמוסיף את עצמו כשותף לא צריך לאשר לעצמו
       status: c.userId && c.userId !== selfId ? "pending" : "confirmed",
     });
@@ -292,7 +305,12 @@ export const board = query({
           sponsorLines: [sponsorLine(b), ...(b.cosponsors ?? []).filter((c) => c.status === "confirmed").map(cosponsorLine)],
           occasionLine: occasionLine(b),
           cosponsors: seeAllPartners
-            ? (b.cosponsors ?? []).map((c) => ({ line: cosponsorLine(c), status: c.status, isMe: c.userId === userId }))
+            ? (b.cosponsors ?? []).map((c) => ({
+                line: cosponsorLine(c),
+                occ: (c.occasions ?? []).map((m) => m.occasionType + " " + withSuffix(m.occasion, m.occasionSuffix)).join(" · "),
+                status: c.status,
+                isMe: c.userId === userId,
+              }))
             : [],
           awaitingPartners: hasPendingCosponsor(b),
           partner: partnerEntry?.status ?? null,

@@ -306,7 +306,7 @@ function toast(msg){ let t = $('.toast'); if (!t){ t = document.createElement('d
 function managerPartnersHTML(b, k){
   const list = b.cosponsors || [];
   if (!list.length) return '';
-  return `<div class="list" style="margin-top:8px">${list.map((c, i) => `<div class="li"><div class="grow"><div class="t">${esc(c.line)}</div>${c.status==='pending'?'<div class="meta">ממתין לאישור השותף</div>':''}</div>
+  return `<div class="list" style="margin-top:8px">${list.map((c, i) => `<div class="li"><div class="grow"><div class="t">${esc(c.line)}</div>${c.occ?`<div class="meta">${esc(c.occ)}</div>`:''}${c.status==='pending'?'<div class="meta">ממתין לאישור השותף</div>':''}</div>
     <button class="btn danger" data-act="rmSponsor" data-k="${k}" data-i="${i}" data-line="${esc(c.line)}">הסרה</button></div>`).join('')}</div>`;
 }
 function sponsorsSheet(k){
@@ -392,7 +392,7 @@ function announceView(b){
 function partnersHTML(b){
   const list = b.cosponsors || [];
   if (!list.length) return '';
-  return `<div class="small" style="margin-top:8px">שותפים: ${list.map(c => esc(c.line)+(c.status==='pending'?' <span class="chip pend">ממתין לאישורו</span>':'')).join(', ')}</div>`;
+  return `<div class="small" style="margin-top:8px">שותפים: ${list.map(c => esc(c.line)+(c.occ?' ('+esc(c.occ)+')':'')+(c.status==='pending'?' <span class="chip pend">ממתין לאישורו</span>':'')).join(', ')}</div>`;
 }
 const MAX_CO = 5;
 function coRow(noAccount){
@@ -402,7 +402,9 @@ function coRow(noAccount){
   return `<div class="co-row"><select data-co-member aria-label="חבר קהילה">${opts}</select>
     <div class="an-line">${by?`<span class="an-fixed">${esc(by)}</span>`:''}<input type="text" class="co-name" maxlength="60" placeholder="משפחת כהן" aria-label="שם השותף">
       <select class="co-sfx" aria-label="תוספת אחרי השם">${options(LIVING_SFX, '', 'ללא')}</select>
-      <button type="button" class="btn ghost" data-act="rmCo" aria-label="הסרת שותף">×</button></div></div>`;
+      <button type="button" class="btn ghost" data-act="rmCo" aria-label="הסרת שותף">×</button></div>
+    <div class="co-occ">${occRow()}</div>
+    <button type="button" class="btn ghost" data-act="addCoOcc">+ סיבה נוספת לשותף (לרגל / לזכות...)</button></div>`;
 }
 /** שותפים לקידוש. noAccount: רישום ידני של גבאי, שם אפשר גם שותף בלי חשבון (נחשב מאושר) */
 function coHTML(p, noAccount){
@@ -412,7 +414,9 @@ function coHTML(p, noAccount){
 }
 const coPayload = p => [...document.querySelectorAll('#'+p+'Co .co-row')].map(r => {
   const userId = r.querySelector('[data-co-member]').value;
-  return { ...(userId ? { userId } : {}), sponsorName: r.querySelector('.co-name').value.trim(), sponsorSuffix: r.querySelector('.co-sfx').value };
+  const occasions = [...r.querySelectorAll('.co-occ .occ-row')].map(o => ({
+    occasionType: o.querySelector('.occ-type').value, occasion: o.querySelector('.occ-text').value, occasionSuffix: o.querySelector('.occ-sfx').value }));
+  return { ...(userId ? { userId } : {}), sponsorName: r.querySelector('.co-name').value.trim(), sponsorSuffix: r.querySelector('.co-sfx').value, occasions };
 });
 function coError(p){
   const noAcc = $('#'+p+'Co').dataset.noacc === '1';
@@ -607,6 +611,12 @@ const A = {
     box.insertAdjacentHTML('beforeend', occRow());
   },
   rmOcc: (d, t) => t.closest('.occ-row').remove(),
+  /** סיבה נוספת לשותף, כמו אצל הנרשם */
+  addCoOcc: (d, t) => {
+    const box = t.closest('.co-row').querySelector('.co-occ');
+    if (box.children.length >= MAX_OCC) return toast('אפשר להוסיף עד '+MAX_OCC+' סיבות');
+    box.insertAdjacentHTML('beforeend', occRow());
+  },
   addSponsor: d => sponsorsSheet(d.k),
   doAddSponsors: guard(async d => {
     const ce = coError('s'); if (ce) return toast(ce);
