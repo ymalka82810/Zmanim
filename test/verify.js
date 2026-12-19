@@ -1,6 +1,7 @@
 /**
  * בדיקת מנוע החישוב מול ספריית @hebcal/core (תלות פיתוח בלבד, לא נכללת באתר).
- * הרצה: npm test
+ * הבדיקות מחולקות ליחידות (UNITS) כדי שאפשר יהיה להריץ אותן במקביל (test/run.js --shard).
+ * הרצה: npm test, או node test/verify.js [שם יחידה...]
  */
 
 import { HDate, Sedra, Zmanim, GeoLocation, HebrewCalendar, flags } from '@hebcal/core';
@@ -15,17 +16,22 @@ const refDate = dn => { const [y, m, d] = toYmd(dn).split('-').map(Number); retu
 
 const FROM = toDayNum('1990-01-01'), TO = toDayNum('2090-12-31');
 
+
+const ymdParts = d => [d.getFullYear(), d.getMonth(), d.getDate()];
+
 // 1. המרת תאריכים
-console.log('המרת תאריכים 1990–2090');
-for (let dn = FROM; dn <= TO; dn++) {
-  const h = toHebrew(dn), r = new HDate(refDate(dn));
-  // ב-hebcal: 1=ניסן ... 12=אדר/אדר א׳, 13=אדר ב׳ — כמו אצלנו
-  if (h.y !== r.getFullYear() || h.m !== r.getMonth() || h.d !== r.getDate())
-    fail(toYmd(dn) + ': ' + JSON.stringify(h) + ' ≠ ' + r.toString());
+function dates() {
+  console.log('המרת תאריכים 1990–2090');
+  for (let dn = FROM; dn <= TO; dn++) {
+    const h = toHebrew(dn), r = new HDate(refDate(dn));
+    // ב-hebcal: 1=ניסן ... 12=אדר/אדר א׳, 13=אדר ב׳ — כמו אצלנו
+    if (h.y !== r.getFullYear() || h.m !== r.getMonth() || h.d !== r.getDate())
+      fail(toYmd(dn) + ': ' + JSON.stringify(h) + ' ≠ ' + r.toString());
+  }
 }
 
 // 1ב. המרת תאריכים בטווח הרחב של בורר התאריכים (שנים תר״ל–תתק״ס בערך), והמרה חזרה
-{
+function datesWide() {
   const WFROM = toDayNum('1870-01-01'), WTO = toDayNum('2300-12-31');
   console.log('המרת תאריכים 1870–2300 (בורר התאריכים)');
   for (let dn = WFROM; dn <= WTO; dn++) {
@@ -37,7 +43,7 @@ for (let dn = FROM; dn <= TO; dn++) {
 }
 
 // 2. ימים טובים
-for (const il of [true, false]) {
+function yomTovs(il) {
   console.log('ימים טובים, ' + (il ? 'ארץ ישראל' : 'חו"ל'));
   const ref = new Set(HebrewCalendar.calendar({ start: refDate(FROM), end: refDate(TO), il, noMinorFast: true, noModern: true, noRoshChodesh: true, noSpecialShabbat: true })
     .filter(e => e.getFlags() & flags.CHAG).map(e => toYmd(Math.round(Date.UTC(...ymdParts(e.getDate().greg())) / 86400000))));
@@ -46,10 +52,9 @@ for (const il of [true, false]) {
     if (mine !== theirs) fail(toYmd(dn) + ' יום טוב: ' + mine + ' ≠ ' + theirs);
   }
 }
-function ymdParts(d) { return [d.getFullYear(), d.getMonth(), d.getDate()]; }
 
 // 3. פרשות
-for (const il of [true, false]) {
+function parashot(il) {
   console.log('פרשות השבוע, ' + (il ? 'ארץ ישראל' : 'חו"ל'));
   const sedras = {};
   for (let dn = FROM + (6 - dow(FROM)); dn <= TO; dn += 7) {
@@ -63,7 +68,7 @@ for (const il of [true, false]) {
 }
 
 // 4. מועדים לתבניות: ימי חול מיוחדים ושבתות מיוחדות
-{
+function moadim() {
   console.log('מועדים לתבניות (חנוכה, פורים, צומות, ראש חודש, שבתות מיוחדות)');
   const MOADIM_FROM = toDayNum('2000-01-01'), MOADIM_TO = toDayNum('2060-12-31');
   const ids = {};
@@ -95,7 +100,7 @@ const PLACES = [['ירושלים', 31.769, 35.2163, 'Asia/Jerusalem'], ['חיפ�
 const KEYS = { sunrise: z => z.sunrise(), sunset: z => z.sunset(), alotHaShachar: z => z.alotHaShachar(), tzeit: z => z.tzeit(8.5),
   sofZmanShma: z => z.sofZmanShma(), sofZmanShmaMGA: z => z.sofZmanShmaMGA(), chatzot: z => z.chatzot(),
   minchaGedola: z => z.minchaGedola(), minchaKetana: z => z.minchaKetana(), plagHaMincha: z => z.plagHaMincha() };
-for (const [name, lat, lng, tz] of PLACES) {
+function zmanimAt([name, lat, lng, tz]) {
   console.log('זמני היום, ' + name);
   let worst = 0;
   for (let dn = toDayNum('2020-01-01'); dn <= toDayNum('2040-12-31'); dn += 3) {
@@ -112,5 +117,28 @@ for (const [name, lat, lng, tz] of PLACES) {
   console.log('  הפרש מקסימלי: ' + worst.toFixed(1) + ' שניות');
 }
 
-console.log(failures ? '\n' + failures + ' שגיאות' : '\nהכל תקין ✓');
-process.exit(failures ? 1 : 0);
+/** יחידות הבדיקה. המשקל – זמן הריצה היחסי (בערך, במילישניות), לחלוקה שווה בין תהליכים מקבילים (test/run.js) */
+export const UNITS = {
+  dates: dates, datesWide: datesWide,
+  yomTovIL: () => yomTovs(true), yomTovDiaspora: () => yomTovs(false),
+  parashotIL: () => parashot(true), parashotDiaspora: () => parashot(false),
+  moadim,
+  ...Object.fromEntries(PLACES.map((p, i) => ['zmanim' + i, () => zmanimAt(p)])),
+};
+
+/** מריץ את היחידות names (ברירת מחדל: כולן) ומחזיר את מספר השגיאות */
+export function runUnits(names = Object.keys(UNITS)) {
+  failures = 0;
+  for (const n of names) {
+    if (!UNITS[n]) throw new Error('אין יחידת בדיקה ' + n);
+    UNITS[n]();
+  }
+  return failures;
+}
+
+// הרצה ישירה: node test/verify.js [יחידות...]
+if (process.argv[1] && import.meta.url === new URL('file://' + process.argv[1]).href) {
+  const n = runUnits(process.argv.length > 2 ? process.argv.slice(2) : undefined);
+  console.log(n ? '\n' + n + ' שגיאות' : '\nהכל תקין ✓');
+  process.exit(n ? 1 : 0);
+}

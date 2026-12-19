@@ -332,7 +332,9 @@ export default defineSchema({
     deletedBy: v.optional(v.id("users")),
   })
     .index("by_synagogue_first", ["synagogueId", "firstDate"])
-    .index("by_deletedAt", ["deletedAt"]),
+    .index("by_deletedAt", ["deletedAt"])
+    // לוחות שממתינים לאישור ושהתקופה שלהם עברה (schedules.expireStalePending)
+    .index("by_status_first", ["status", "firstDate"]),
 
   communityEvents: defineTable({
     synagogueId: v.id("synagogues"),

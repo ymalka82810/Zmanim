@@ -159,12 +159,15 @@ export function periodFor(cfg, t, from, dir = 1, strict = false) {
  * הלוח הבא (dir=1) או הקודם (dir=-1) אחרי p, מכל הסוגים יחד – שבת, חג, ימות השבוע וחול המועד –
  * לפי היום הראשון של כל לוח. כך שבת חול המועד, שחלה באמצע לוח חול המועד, באה אחריו ולא מדלגים עליה.
  */
+/** סוגי הלוחות שהקהילה מפרסמת: בלי ימי חול כשהגבאי כיבה אותם בהגדרות (cfg.weekdays === false) */
+const kindsOf = cfg => cfg.weekdays === false ? ['holy'] : ['holy', 'days'];
+
 export function adjacentPeriod(cfg, p, dir = 1) {
   const near = kind => {
     for (const x of periods(cfg, kind, p.first + dir, dir)) if (dir > 0 ? x.first > p.first : x.first < p.first) return x;
     return null;
   };
-  const list = [near('holy'), near('days')].filter(Boolean);
+  const list = kindsOf(cfg).map(near).filter(Boolean);
   if (!list.length) return null;
   return list.reduce((a, b) => (dir > 0 ? b.first < a.first : b.first > a.first) ? b : a);
 }
@@ -175,7 +178,7 @@ export function adjacentPeriod(cfg, p, dir = 1) {
  */
 export function periodAt(cfg, today) {
   const first = kind => { for (const x of periods(cfg, kind, today, 1)) if (x.last >= today) return x; return null; };
-  const holy = first('holy'), days = first('days');
+  const holy = first('holy'), days = cfg.weekdays === false ? null : first('days');
   const inside = x => x && x.first <= today;
   if (inside(holy)) return holy;
   if (inside(days)) return days;
@@ -198,7 +201,7 @@ export function adjacentToDate(cfg, today, dir = 1, skip = null) {
     }
     return null;
   };
-  const list = [near('holy'), near('days')].filter(Boolean);
+  const list = kindsOf(cfg).map(near).filter(Boolean);
   if (!list.length) return null;
   return list.reduce((a, b) => (dir > 0 ? b.first < a.first : b.first > a.first) ? b : a);
 }

@@ -3,7 +3,7 @@
 import { WHEN_LABELS, ROUND, SIZES } from './config.js';
 import { esc } from './render.js';
 import { fontLabel } from './font-fill.js';
-import { FORMAT_BTNS } from './text-edit.js';
+import { FORMAT_BTNS, richFieldHtml, markupToHtml } from './text-edit.js';
 import { ZMANIM, zmanLabel, opts, baseOpts, kiddush, offsetAbs, offsetDir, isDays, dayOpts, st, slotTexts } from './template-state.js';
 import { sameRule, ruleText } from './template-rules.js';
 import { lineEdit, lineWords, weekLabel, lineEditor, dayChecks } from './template-lines.js';
@@ -35,8 +35,8 @@ export function slotFields(s) {
   }
   if (s.kind === 'text') {
     return '<div class="rgrid"><div class="wide"><label>הטקסט באזור (שורה חדשה – ירידת שורה)</label>' +
-      '<div class="fmt-bar">' + FORMAT_BTNS + '<span class="muted small">סמנו מילים בטקסט ולחצו – הדגשה, נטייה או קו תחתון</span></div><textarea data-k="text" dir="auto" rows="' +
-      Math.min(6, Math.max(1, String(s.text || '').split('\n').length)) + '" placeholder="ריק – האזור יימחק מהלוח">' + esc(s.text) + '</textarea></div>' +
+      '<div class="fmt-bar">' + FORMAT_BTNS + '<span class="muted small">סמנו מילים בטקסט ולחצו – הדגשה, נטייה או קו תחתון</span></div>' +
+      richFieldHtml(s.text || '', 'data-k="text"', { multiline: true, placeholder: 'ריק – האזור יימחק מהלוח' }) + '</div>' +
       fontField(s) + '</div>';
   }
   if (s.kind === 'rule') {
@@ -140,8 +140,8 @@ export function wrapLines(s) {
   const { words, lines, own, fixed, count } = lineWords(s);
   const box = n => lineEdit && lineEdit.s === s && lineEdit.n === n ? lineEditor(s, n) :
     '<div class="wrap-line"><span class="wrap-no">שורה ' + (n + 1) + '</span>' +
-    words.map((w, i) => lines[i] !== n ? '' : fixed ? '<span class="chip">' + esc(w) + '</span>'
-      : '<button type="button" class="chip" data-word="' + i + '">' + esc(w) + '</button>').join('') +
+    words.map((w, i) => lines[i] !== n ? '' : fixed ? '<span class="chip">' + markupToHtml(w) + '</span>'
+      : '<button type="button" class="chip" data-word="' + i + '">' + markupToHtml(w) + '</button>').join('') +
     '<button type="button" class="wrap-edit" data-edit-line="' + n + '" title="עריכת הנוסח בשורה ' + (n + 1) +
     '" aria-label="עריכת הנוסח בשורה ' + (n + 1) + '">✎</button></div>';
   const week = st.weekShown ? ' (' + esc(weekLabel(st.weekShown)) + ')' : '';

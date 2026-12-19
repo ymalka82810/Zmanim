@@ -4,6 +4,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { displayName, isManager, requireManager, requireMember } from "./roles";
 import { acceptUpload, MAX_SCHEDULE_BYTES, TRASH_DAYS } from "./storage";
+import { addDays, todayKey } from "./hebrewDate";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const modeValidator = v.union(v.literal("holy"), v.literal("days"), v.literal("events"));
@@ -11,6 +12,15 @@ const fileArgs = { synagogueId: v.id("synagogues"), fileId: v.id("scheduleFiles"
 
 // לוחות ישנים נשמרו בלי kind, ואז סוג הלוח הוא הזהות
 const keyOf = (f: { kind?: string; mode: string }) => f.kind ?? f.mode;
+
+/**
+ * לוח שממתין לאישור ושהתקופה שלו כבר עברה (השבת/החג או שבוע ימי החול הסתיימו) כבר לא רלוונטי:
+ * הוא לא מוצג ב"ממתינים לאישור" ולא נספר בתג של התפריט, ובלילה הוא עובר לסל המחזור (expireStalePending).
+ * תקופה ארוכה ביותר היא שבוע (ימי חול מראשון עד שישי, או חג שצמוד לשבת), ולכן 7 ימים אחרי התאריך הראשון
+ */
+export const STALE_PENDING_DAYS = 7;
+export const isStalePending = (f: Pick<Doc<"scheduleFiles">, "status" | "firstDate">, today = todayKey()) =>
+  f.status === "pending" && f.firstDate < addDays(today, -STALE_PENDING_DAYS);
 
 /** קבצים פעילים (לא בסל המחזור) של אותו לוח */
 async function samePeriod(
@@ -48,8 +58,9 @@ export const list = query({
       .withIndex("by_synagogue_first", (q) => q.eq("synagogueId", args.synagogueId))
       .order("desc")
       .take(100);
+    const today = todayKey();
     const visible = files
-      .filter((f) => f.deletedAt === undefined && (manager || f.status === "approved"))
+      .filter((f) => f.deletedAt === undefined && (manager || f.status === "approved") && !isStalePending(f, today))
       .slice(0, 40);
     return {
       role: membership.role,
@@ -192,6 +203,23 @@ export const emptyTrash = mutation({
       .collect();
     for (const f of files) {
       if (f.deletedAt !== undefined) await deleteFile(ctx, f);
+    }
+  },
+});
+
+/** כל לילה: לוחות שממתינים לאישור ושהתקופה שלהם עברה עוברים לסל המחזור (ונמחקים סופית אחרי TRASH_DAYS) */
+export const expireStalePending = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const today = todayKey();
+    const old = await ctx.db
+      .query("scheduleFiles")
+      .withIndex("by_status_first", (q) => q.eq("status", "pending").lt("firstDate", addDays(today, -STALE_PENDING_DAYS)))
+      .take(200);
+    for (const f of old) {
+      if (f.deletedAt === undefined) {
+        await ctx.db.patch(f._id, { deletedAt: Date.now(), deletedBy: f.submittedBy });
+      }
     }
   },
 });

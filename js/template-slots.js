@@ -2,7 +2,7 @@
 
 import { specialHost, wordLine } from './template-render.js';
 import { esc } from './render.js';
-import { toggleTag } from './text-edit.js';
+import { toggleTag, fieldValue } from './text-edit.js';
 import { $, KINDS, zmanKey, opts, kiddush, offsetAbs, offsetDir, isDays, isChol, st, openSlots, slotTexts } from './template-state.js';
 import { open } from './template-ui.js';
 import { renderFontFill } from './template-fonts.js';
@@ -79,14 +79,14 @@ $('tplSlots').addEventListener('toggle', e => {
 $('tplSlots').addEventListener('click', e => {
   const b = e.target.closest('[data-fmt]');
   if (!b) return;
-  const field = b.closest('.wide').querySelector('textarea[data-k="text"]');
+  const field = b.closest('.wide').querySelector('[data-k="text"]');
   if (field) { toggleTag(field, b.dataset.fmt); field.focus(); }
 });
 
 $('tplSlots').addEventListener('input', e => {
   const ed = e.target.closest('.slot-ed'), k = e.target.dataset.k;
   if (!ed || !k) return;
-  const s = st.slots[+ed.dataset.i], v = e.target.value;
+  const s = st.slots[+ed.dataset.i], v = fieldValue(e.target);
   if (k === 'kind') {
     const was = s.kind;
     s.kind = v;
@@ -184,7 +184,7 @@ $('tplSlots').addEventListener('click', async e => {
   }
   if (e.target.closest('[data-line-save]') && lineEdit) {
     const box = e.target.closest('.line-ed');
-    saveLine(lineEdit.s, lineEdit.n, box.querySelector('[data-line-text]').value, box.querySelector('[name="lineScope"]:checked').value);
+    saveLine(lineEdit.s, lineEdit.n, fieldValue(box.querySelector('[data-line-text]')), box.querySelector('[name="lineScope"]:checked').value);
     return;
   }
   if (e.target.closest('[data-line-cancel]')) {

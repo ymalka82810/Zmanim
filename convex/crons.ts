@@ -22,6 +22,12 @@ crons.daily(
 );
 
 crons.daily(
+  "expire stale pending schedules",
+  { hourUTC: 1, minuteUTC: 40 },
+  internal.schedules.expireStalePending,
+);
+
+crons.daily(
   "purge old fund trash",
   { hourUTC: 2, minuteUTC: 20 },
   internal.fund.purgeOldTrash,

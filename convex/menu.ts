@@ -4,6 +4,7 @@ import { query } from "./_generated/server";
 import { getMembership, isManager } from "./roles";
 import * as Notifications from "./notifications";
 import { todayKey } from "./hebrewDate";
+import { isStalePending } from "./schedules";
 import { countAwaiting, enabledFeatures } from "./features";
 import { countPledges } from "./guest";
 import { countAwaitingTv } from "./tv";
@@ -56,7 +57,7 @@ export const counts = query({
         .withIndex("by_synagogue_first", (q) => q.eq("synagogueId", args.synagogueId))
         .order("desc")
         .take(100);
-      schedule = files.filter((f) => f.status === "pending" && f.deletedAt === undefined).length;
+      schedule = files.filter((f) => f.status === "pending" && f.deletedAt === undefined && !isStalePending(f)).length;
       account = await countAwaiting(ctx, args.synagogueId, userId);
       // התחייבויות של אורחים מעמוד האורחים שממתינות לאישור, ושינוי במסך הטלוויזיה שממתין לאישור של המשתמש
       pledges = await countPledges(ctx, args.synagogueId);

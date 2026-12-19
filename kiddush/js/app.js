@@ -114,10 +114,15 @@ function errMsg(e){ return (e && typeof e.data === 'string') ? e.data : 'הפע�
 async function call(name, args){
   return await Auth.client().mutation(name, { synagogueId: S.sid, ...args });
 }
+/* פעולה שעוד רצה לא מתחילה שוב: לחיצה כפולה על "שמירה" לא רושמת את אותו דבר פעמיים */
 function guard(fn){
+  let running = false;
   return async (...a) => {
+    if (running) return;
+    running = true;
     try { await fn(...a); }
     catch(e){ console.warn(e); toast(errMsg(e)); }
+    finally { running = false; }
   };
 }
 

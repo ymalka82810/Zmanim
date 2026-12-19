@@ -207,6 +207,8 @@ export const DEFAULT_CONFIG = {
   version: 3,
   shul: '', address: '', city: 'jerusalem', lat: 31.769, lng: 35.2163, tz: 'Asia/Jerusalem', il: true,
   candle: 40, havdalah: '8.5',
+  // false – בבית הכנסת לא מתפללים בימי חול: אין לוחות לימות השבוע ולחול המועד (רק שבתות וחגים)
+  weekdays: true,
   templates: BUILTIN.map(builtinTemplate),
   merged: {},
   edits: {}

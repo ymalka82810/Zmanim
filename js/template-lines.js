@@ -4,6 +4,7 @@ import { specialHost, slotText, wordLine, slotKey } from './template-render.js';
 import { findPeriod, periodFor } from './luach.js';
 import { toYmd, todayIn } from './dates.js';
 import { esc } from './render.js';
+import { balanceWords, markupToHtml, richFieldHtml } from './text-edit.js';
 import { KIND_LABEL, zmanLabel, kiddush, isDays, dayOpts, st, slotTexts, slotEdited } from './template-state.js';
 import { ruleText } from './template-rules.js';
 import { builtSlots, refreshWrapLines, schedulePreviewRefresh } from './template-build.js';
@@ -22,9 +23,10 @@ export function lineWords(s) {
     const words = [], lines = [], rows = text.split('\n').filter(ln => ln.trim());
     rows.forEach((ln, n) => ln.trim().split(/\s+/).forEach(w => { words.push(w); lines.push(n); }));
     const own = slotEdited.has(s);
-    return { words, lines, count: own ? Math.max(s.lineCount || 2, rows.length) : rows.length, own, fixed: true };
+    // כל מילה עם העיצוב שלה (הדגשה שנפתחה במילה אחת ונסגרה באחרת), כדי שכל שורה תוצג ותיערך לבד
+    return { words: balanceWords(words), lines, count: own ? Math.max(s.lineCount || 2, rows.length) : rows.length, own, fixed: true };
   }
-  const words = text ? text.split(/\s+/) : [], count = s.lineCount || 2;
+  const words = text ? balanceWords(text.split(/\s+/)) : [], count = s.lineCount || 2;
   return { words, lines: words.map((w, i) => wordLine(s.lines, i, count)), count, own: false, fixed: false };
 }
 
@@ -58,9 +60,9 @@ export function lineEditor(s, n) {
   return '<div class="wrap-line line-ed"><span class="wrap-no">שורה ' + (n + 1) + '</span><div class="line-ed-body">' +
     '<label>לאיזה שבוע?</label><select data-week>' + weeks.map((p, i) =>
       '<option value="' + i + '"' + (cur && p.first === cur.first ? ' selected' : '') + '>' + esc(weekLabel(p)) + '</option>').join('') + '</select>' +
-    '<div class="line-ed-week"><b>מה יודפס באזור בשבוע הזה:</b>' + shown.map((ln, k) => '<div>' + esc(ln) + '</div>').join('') +
+    '<div class="line-ed-week"><b>מה יודפס באזור בשבוע הזה:</b>' + shown.map((ln, k) => '<div>' + markupToHtml(ln) + '</div>').join('') +
     (kd ? '<small>' + kd + '</small>' : '') + '</div>' +
-    '<label>הנוסח בשורה ' + (n + 1) + '</label><input data-line-text value="' + esc(lineText(s, n)) + '">' +
+    '<label>הנוסח בשורה ' + (n + 1) + '</label>' + richFieldHtml(lineText(s, n), 'data-line-text') +
     '<div class="line-ed-scope"><label class="check"><input type="radio" name="lineScope" value="week" checked> רק בשבוע הזה</label>' +
     '<label class="check"><input type="radio" name="lineScope" value="all"' + (own ? ' disabled' : '') + '> בכל השבועות (נוסח קבוע)</label></div>' +
     (own ? '<p class="hint">הנוסח כבר נערך לשבוע הזה. כדי לשנות לכל השבועות, בטלו קודם את העריכה לשבוע הזה.</p>' : '') +
@@ -203,7 +205,7 @@ export function slotSum(s) {
   } else if (s.kind === 'zman') {
     parts.push(zmanLabel(s.zman), whenLabel(s.when));
   } else if (s.kind === 'text' && s.text) {
-    parts.push(s.text);
+    parts.push(s.text.replace(/\[\/?[biu]\]/g, ''));
   }
   if (s.old) parts.push('בקובץ: ' + s.old + (s.label && s.kind !== 'rule' ? ' (' + s.label + ')' : ''));
   return parts.filter(Boolean).join(' · ');

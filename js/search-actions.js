@@ -28,6 +28,7 @@ export const ACTIONS = [
   { page: '', title: 'עיר ומיקום', words: 'קו רוחב אורך אזור זמן', go: SETTINGS + '[data-pane=shul]|#city' },
   { page: '', title: 'זמן הדלקת נרות', words: 'דקות לפני השקיעה', go: SETTINGS + '[data-pane=shul]|#candle' },
   { page: '', title: 'צאת שבת וחג', words: 'הבדלה רבנו תם מוצאי שבת', go: SETTINGS + '[data-pane=shul]|#havdalah' },
+  { page: '', title: 'לוחות לימי חול', words: 'כיבוי ימות השבוע חול המועד לא מתפללים בחול רק שבתות', go: SETTINGS + '[data-pane=shul]|#weekdays', who: 'manager' },
   { page: '', title: 'תבנית חדשה', words: 'הוספת תבנית יצירה', go: SETTINGS + '[data-pane=rules]|#tplList [data-add]' },
   { page: '', title: 'הוספת תפילה או שיעור', words: 'זמני התפילות כלל חדש שעה', go: SETTINGS + '[data-pane=rules]|#addRule' },
   { page: '', title: 'זמני התפילות', words: 'כללים שעות מנחה ערבית שחרית', go: SETTINGS + '[data-pane=rules]|#rules' },

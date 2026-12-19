@@ -45,8 +45,133 @@ export const FORMAT_BTNS = '<button type="button" class="fmt" data-fmt="b" title
   '<button type="button" class="fmt" data-fmt="i" title="נטייה למילים המסומנות"><i>I</i></button>' +
   '<button type="button" class="fmt" data-fmt="u" title="קו תחתון למילים המסומנות"><u>U</u></button>';
 
+/* ---------- שדה טקסט מעוצב ----------
+ * העיצוב נשמר בטקסט כסימון [b]…[/b] [i]…[/i] [u]…[/u] (parseMarkup ב-js/template-render.js), אבל בשדה
+ * המשתמש רואה מילים מודגשות, נטויות או עם קו תחתון ממש, ולא את הסימון באותיות לועזיות.
+ * השדה הוא div עם contenteditable; הערך שלו (כסימון) – fieldValue(el). */
+
+const RICH_CSS = `
+.rich-field{display:block;box-sizing:border-box;width:100%;min-height:2.4em;padding:8px 10px;border:1px solid var(--line,#e2dcc9);border-radius:8px;background:var(--panel,#fff);color:inherit;font:inherit;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;outline:none;cursor:text}
+.rich-field:focus{border-color:var(--blue,#1e3a63);box-shadow:0 0 0 2px color-mix(in srgb,var(--blue,#1e3a63) 25%,transparent)}
+.rich-field:empty::before{content:attr(data-placeholder);opacity:.5;pointer-events:none}
+.rich-field.rich-multi{min-height:4.6em}
+.rich-field.rich-line{white-space:nowrap;overflow-x:auto}
+:root[data-theme="dark"] .rich-field{background:#0f1526;border-color:#2a3252}
+`;
+function richStyle() {
+  if (document.getElementById('rich-field-css')) return;
+  const st = document.createElement('style');
+  st.id = 'rich-field-css';
+  st.textContent = RICH_CSS;
+  document.head.appendChild(st);
+}
+
+const escText = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** סימון → HTML להצגה (גם בשדה וגם במילים שבעורך השורות) */
+export function markupToHtml(markup) {
+  const on = { b: false, i: false, u: false };
+  let html = '';
+  for (const part of String(markup ?? '').split(/(\[\/?[biu]\]|\n)/)) {
+    const m = /^\[(\/?)([biu])\]$/.exec(part);
+    if (m) {
+      const want = !m[1];
+      if (on[m[2]] !== want) { on[m[2]] = want; html += want ? '<' + m[2] + '>' : '</' + m[2] + '>'; }
+    } else if (part === '\n') html += '<br>';
+    else html += escText(part);
+  }
+  // תג שלא נסגר – נסגר בסוף, כדי שה-HTML יהיה תקין
+  for (const t of ['u', 'i', 'b']) if (on[t]) html += '</' + t + '>';
+  return html;
+}
+
+/** HTML שבשדה → סימון. עיצוב מזוהה לפי התגים וגם לפי style (דפדפנים שונים מייצרים צורות שונות) */
+export function htmlToMarkup(root) {
+  const chars = [];   // [{ch, b, i, u}]
+  const walk = (node, st) => {
+    if (node.nodeType === 3) { for (const ch of node.nodeValue) chars.push({ ch: ch === '\u00a0' ? ' ' : ch, ...st }); return; }
+    if (node.nodeType !== 1) return;
+    const tag = node.tagName;
+    if (tag === 'BR') { chars.push({ ch: '\n', b: false, i: false, u: false }); return; }
+    const css = node.style || {};
+    const weight = css.fontWeight;
+    const next = {
+      b: weight ? (weight === 'bold' || weight === 'bolder' || +weight >= 600) : st.b || tag === 'B' || tag === 'STRONG',
+      i: css.fontStyle ? css.fontStyle === 'italic' || css.fontStyle === 'oblique' : st.i || tag === 'I' || tag === 'EM',
+      u: st.u || tag === 'U' || /underline/.test(css.textDecoration || css.textDecorationLine || ''),
+    };
+    const block = (tag === 'DIV' || tag === 'P') && node !== root;
+    if (block && chars.length && chars[chars.length - 1].ch !== '\n') chars.push({ ch: '\n', b: false, i: false, u: false });
+    node.childNodes.forEach(c => walk(c, next));
+  };
+  walk(root, { b: false, i: false, u: false });
+  while (chars.length && chars[chars.length - 1].ch === '\n') chars.pop();
+  let out = '';
+  const cur = { b: false, i: false, u: false };
+  for (const c of chars) {
+    const want = c.ch === '\n' ? { b: false, i: false, u: false } : c;
+    for (const t of ['u', 'i', 'b']) if (cur[t] && !want[t]) { out += '[/' + t + ']'; cur[t] = false; }
+    for (const t of ['b', 'i', 'u']) if (!cur[t] && want[t]) { out += '[' + t + ']'; cur[t] = true; }
+    out += c.ch;
+  }
+  for (const t of ['u', 'i', 'b']) if (cur[t]) out += '[/' + t + ']';
+  return out;
+}
+
+/** HTML של שדה מעוצב, לשילוב בתבנית מחרוזת. attrs – מאפיינים נוספים (למשל 'data-k="text"') */
+export function richFieldHtml(markup, attrs = '', opts = {}) {
+  richStyle();
+  return '<div class="rich-field' + (opts.multiline ? ' rich-multi' : ' rich-line') + '" contenteditable="true" role="textbox"' +
+    (opts.multiline ? ' aria-multiline="true"' : '') + ' dir="auto" spellcheck="true"' +
+    (opts.placeholder ? ' data-placeholder="' + escText(opts.placeholder).replace(/"/g, '&quot;') + '"' : '') +
+    ' ' + attrs + '>' + markupToHtml(markup) + '</div>';
+}
+
+/** הערך של שדה: סימון לשדה מעוצב, value לשדה רגיל */
+export const fieldValue = el => el && el.isContentEditable ? htmlToMarkup(el) : el ? el.value : '';
+
+/* הדבקה כטקסט פשוט (בלי גופנים וצבעים מאתרים אחרים), ובשדה של שורה אחת – בלי ירידות שורה.
+ * Enter בשדה של שורה אחת לא מוסיף שורה (המאזין של הדף מחליט מה לעשות בו). Ctrl+B/I/U עובדים כרגיל */
+document.addEventListener('paste', e => {
+  const el = e.target.closest && e.target.closest('.rich-field');
+  if (!el) return;
+  e.preventDefault();
+  let text = (e.clipboardData || window.clipboardData).getData('text/plain');
+  if (el.classList.contains('rich-line')) text = text.replace(/\s*\n\s*/g, ' ');
+  document.execCommand('insertText', false, text);
+});
+// לחיצה על כפתור עיצוב לא מוציאה את הסמן מהשדה, אחרת הבחירה של המילים הולכת לאיבוד לפני שהעיצוב חל עליה
+document.addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('.fmt[data-fmt]')) e.preventDefault(); }, true);
+document.addEventListener('keydown', e => {
+  const el = e.target.closest && e.target.closest('.rich-field');
+  if (!el) return;
+  if (e.key === 'Enter' && el.classList.contains('rich-line')) e.preventDefault();
+  else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.execCommand('insertLineBreak'); }
+}, true);
+
+/** כל מילה עם סימון מאוזן משלה (נפתח ונסגר בתוכה), כדי שאפשר יהיה להציג ולערוך כל מילה או שורה לבד */
+export function balanceWords(words) {
+  const on = { b: false, i: false, u: false };
+  return words.map(w => {
+    let out = ['b', 'i', 'u'].filter(t => on[t]).map(t => '[' + t + ']').join('');
+    for (const part of w.split(/(\[\/?[biu]\])/)) {
+      const m = /^\[(\/?)([biu])\]$/.exec(part);
+      if (m) { on[m[2]] = !m[1]; out += part; } else out += part;
+    }
+    out += ['u', 'i', 'b'].filter(t => on[t]).map(t => '[/' + t + ']').join('');
+    return out.replace(/\[([biu])\]\[\/\1\]/g, '');
+  });
+}
+
 /** מוסיף או מסיר עיצוב מהטקסט המסומן בשדה. false כשלא סומן כלום */
 export function toggleTag(field, tag) {
+  if (field.isContentEditable) {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !field.contains(sel.anchorNode)) return false;
+    document.execCommand('styleWithCSS', false, false);
+    document.execCommand({ b: 'bold', i: 'italic', u: 'underline' }[tag]);
+    return true;
+  }
   const a = field.selectionStart, b = field.selectionEnd, v = field.value;
   if (a == null || a === b) return false;
   const open = '[' + tag + ']', close = '[/' + tag + ']';
@@ -81,12 +206,20 @@ export function openTextEdit(opts) {
   }
   const dlg = document.createElement('dialog');
   dlg.className = 'te';
-  const field = document.createElement(opts.multiline ? 'textarea' : 'input');
-  field.className = 'te-field';
-  field.value = opts.text || '';
-  field.dir = 'auto';
-  if (opts.multiline) field.rows = 3;
-  else field.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+  let field;
+  if (opts.format) {
+    const holder = document.createElement('div');
+    holder.innerHTML = richFieldHtml(opts.text || '', '', { multiline: !!opts.multiline });
+    field = holder.firstChild;
+    field.classList.add('te-field');
+  } else {
+    field = document.createElement(opts.multiline ? 'textarea' : 'input');
+    field.className = 'te-field';
+    field.value = opts.text || '';
+    field.dir = 'auto';
+    if (opts.multiline) field.rows = 3;
+  }
+  if (!opts.multiline) field.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
 
   dlg.innerHTML = '<div class="te-body"><h3>עריכת טקסט</h3></div><div class="te-actions">' +
     '<button type="button" class="te-ok">שמירה</button>' +
@@ -112,7 +245,7 @@ export function openTextEdit(opts) {
   const close = () => dlg.close();
   function save() {
     const scope = dlg.querySelector('input[name="teScope"]:checked');
-    opts.onSave(field.value, scope ? scope.value : 'always');
+    opts.onSave(fieldValue(field), scope ? scope.value : 'always');
     close();
   }
   dlg.querySelector('.te-ok').onclick = save;
@@ -124,5 +257,6 @@ export function openTextEdit(opts) {
   dlg.addEventListener('close', () => dlg.remove());
   dlg.showModal();
   field.focus();
-  field.select();
+  if (field.isContentEditable) document.execCommand('selectAll');
+  else field.select();
 }

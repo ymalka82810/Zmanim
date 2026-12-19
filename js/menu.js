@@ -62,6 +62,12 @@ const css = `
 :root[data-theme="dark"] .sm-bar{background:#1b2d56}
 :root[data-theme="dark"] .sm-stripe{background:linear-gradient(90deg,#8fb0ec 0%,#dfb564 50%,#8fb0ec 100%)}
 :root[data-theme="dark"] .sm-drawer{background:#1a1f28;color:#e8ecf2}
+.sm-version{margin-top:22px}
+.sm-version-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 6px}
+.sm-version-name{font-variant-numeric:tabular-nums;opacity:.8}
+.sm-version-check{font:inherit;font-size:.9rem;padding:6px 10px;border-radius:8px;border:1px solid currentColor;background:none;color:inherit;cursor:pointer}
+.sm-version-check:disabled{opacity:.5}
+.sm-version-msg{font-size:.85rem;opacity:.75;padding:4px 6px 0;min-height:1.2em}
 :root[data-theme="dark"] .sm-drawer h2{color:#9ba4b3}
 :root[data-theme="dark"] .sm-drawer a:hover{background:#232a36}
 :root[data-theme="dark"] .sm-drawer a[aria-current="page"]{background:#2a3446;color:#fff}
@@ -340,6 +346,51 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register(new URL('sw.js', ROOT).href).catch(() => {});
 }
 
+/* מקום קבוע לגרסה ולעדכונים, בתחתית התפריט: הגרסה המותקנת (באפליקציה – גרסת ה-APK, באתר – גרסת הקבצים
+ * שבמכשיר), וכפתור "בדיקת עדכונים". באפליקציה הבדיקה עוברת דרך js/app-update.js (SiteAppUpdate.check), גם אם
+ * המשתמש דחה קודם "אחר כך". באתר היא מבקשת מה-service worker לבדוק אם יש גרסה חדשה; אם יש, הדף יתרענן אליה */
+function versionBox(){
+  const box = document.createElement('div');
+  box.className = 'sm-version';
+  box.innerHTML = '<h2>גרסה</h2><div class="sm-version-row"><span class="sm-version-name">…</span><button type="button" class="sm-version-check">בדיקת עדכונים</button></div><div class="sm-version-msg" aria-live="polite"></div>';
+  const name = box.querySelector('.sm-version-name'), btn = box.querySelector('.sm-version-check'), msg = box.querySelector('.sm-version-msg');
+  const show = () => {
+    const native = window.SiteAppUpdate && SiteAppUpdate.native;
+    (native ? SiteAppUpdate.info() : siteVersion()).then(v => { name.textContent = v || 'לא ידועה'; }, () => { name.textContent = 'לא ידועה'; });
+  };
+  show();
+  // js/app-update.js נטען אחרי הקובץ הזה; אחרי load ידוע אם זו האפליקציה
+  if (document.readyState !== 'complete') window.addEventListener('load', show);
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    msg.textContent = 'בודק…';
+    try {
+      const found = window.SiteAppUpdate && SiteAppUpdate.native ? await SiteAppUpdate.check(true) : await siteUpdate();
+      msg.textContent = found ? 'נמצאה גרסה חדשה' : 'זו הגרסה האחרונה';
+    } catch (e) {
+      msg.textContent = 'לא ניתן לבדוק עכשיו. בדקו את החיבור לאינטרנט.';
+    } finally {
+      btn.disabled = false;
+      show();
+    }
+  });
+  return box;
+}
+/* גרסת קבצי האתר: שם המטמון של ה-service worker (luach-<hash>), מקוצר */
+async function siteVersion(){
+  if (!('caches' in window)) return '';
+  const k = (await caches.keys()).filter(k => k.startsWith('luach-')).pop();
+  return k ? k.slice(6, 13) : '';
+}
+/* true אם ה-service worker מצא גרסה חדשה (היא תותקן, ו-controllerchange ירענן את הדף) */
+async function siteUpdate(){
+  if (!('serviceWorker' in navigator)) return false;
+  const reg = await navigator.serviceWorker.getRegistration();
+  if (!reg) return false;
+  await reg.update();
+  return !!(reg.installing || reg.waiting);
+}
+
 /* חלונות בחירה בעיצוב האתר לרשימות ולתאריכים; תאריך נבחר בלוח עברי, ועם מעבר ללוח לועזי (js/pickers.js) */
 { const s = document.createElement('script'); s.src = new URL('js/pickers.js', ROOT).href; document.head.appendChild(s); }
 
@@ -401,6 +452,8 @@ function build(){
     document.addEventListener('sitethemechange', mark);
     main.append(h, seg);
   }
+
+  main.appendChild(versionBox());
 
   const btn = bar.querySelector('.sm-btn');
   badges.btn = btn;

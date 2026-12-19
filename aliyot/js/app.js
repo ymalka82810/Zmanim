@@ -96,7 +96,8 @@ function setDate(k){ if (!k || k === S.dateKey) return; S.dateKey = k; attach(S.
 
 function errMsg(e){ return (e && typeof e.data === 'string') ? e.data : 'הפעולה לא נשמרה. נסו שוב.'; }
 async function call(name, args){ return await Auth.client().mutation(name, { synagogueId: S.sid, ...args }); }
-function guard(fn){ return async (...a) => { try { await fn(...a); } catch(e){ console.warn(e); toast(errMsg(e)); } }; }
+/* פעולה שעוד רצה לא מתחילה שוב: לחיצה כפולה על "שמירה" או "הוספה" לא רושמת את אותו דבר פעמיים */
+function guard(fn){ let running = false; return async (...a) => { if (running) return; running = true; try { await fn(...a); } catch(e){ console.warn(e); toast(errMsg(e)); } finally { running = false; } }; }
 
 /* ---------- Dates ---------- */
 const il = () => S.data ? !!S.data.synagogue.il : true;

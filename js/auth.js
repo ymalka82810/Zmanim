@@ -22,8 +22,19 @@ function getClient(){
 /* פעולות בלי טוקן (רענון, השלמת כניסה) עוברות בחיבור HTTP נפרד, כמו ב-@convex-dev/auth.
  * ה-ConvexClient עוצר את כל הבקשות בזמן שהוא מחכה ל-fetchToken, ולכן רענון דרכו לא חוזר לעולם
  * והדפים נתקעים על "טוען…" ברגע שהטוקן פג. */
+/* בקשה שלא נענתה תוך ACTION_TIMEOUT_MS נכשלת כתקלת רשת (TypeError), וכך fetchToken מנסה שוב.
+ * בלי זה, חיבור שמת בלי להיסגר (למשל אחרי שהאפליקציה הייתה ברקע או במעבר בין Wi-Fi לסלולרי) משאיר את
+ * הרענון תלוי לנצח – וכל הבקשות של ה-ConvexClient מחכות לו, והאפליקציה "נתקעת" עד שסוגרים אותה */
+const ACTION_TIMEOUT_MS = 15000;
+function fetchWithTimeout(input, init){
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ACTION_TIMEOUT_MS);
+  return fetch(input, { ...(init || {}), signal: ctrl.signal })
+    .catch(e => { throw e && e.name === 'AbortError' ? new TypeError('timeout') : e; })
+    .finally(() => clearTimeout(timer));
+}
 function unauthenticatedAction(name, args){
-  return new window.convex.ConvexHttpClient(window.CONVEX_URL).action(name, args);
+  return new window.convex.ConvexHttpClient(window.CONVEX_URL, { fetch: fetchWithTimeout }).action(name, args);
 }
 
 const listeners = new Set();
@@ -166,9 +177,41 @@ function checkConnection(){
     (refreshingSince && now - refreshingSince > STUCK_MS);
   if (!bad){ badSince = 0; showBanner(false); return; }
   if (!badSince) badSince = now;
-  if (now - badSince > STUCK_MS) showBanner(true);
+  if (now - badSince > STUCK_MS){
+    if (!banner || banner.hidden) report('connection', s.isWebSocketConnected ? 'בקשה לשרת לא נענתה' : 'אין חיבור לשרת', JSON.stringify({ online: navigator.onLine, refreshing: !!refreshingSince }));
+    showBanner(true);
+  }
 }
 setInterval(checkConnection, 2000);
+
+/* ---------- דיווח תקלות מהמכשיר (convex/errorLog.ts, errorLog:report) ----------
+ * שגיאות JavaScript, הבטחות שנדחו בלי טיפול, ו"קיפאון": הדף היה גלוי אבל לא הגיב FREEZE_MS ומעלה
+ * (הטיימר שרץ כל שנייה הגיע באיחור). עד MAX_REPORTS דיווחים בכל טעינה, ורק למשתמש מחובר */
+const FREEZE_MS = 5000, MAX_REPORTS = 5;
+let reports = 0;
+function report(kind, message, detail){
+  if (reports >= MAX_REPORTS || !read(TOKEN_KEY) || !client) return;
+  reports++;
+  try {
+    client.mutation('errorLog:report', { kind, message: String(message || ''), page: location.pathname + location.hash.split('&')[0],
+      detail: detail ? String(detail) : undefined }).catch(() => {});
+  } catch(e){ /* לא מדווחים על הדיווח */ }
+}
+window.addEventListener('error', e => !/ResizeObserver loop|Script error/.test(e.message || '') && report('error', e.message, e.error && e.error.stack || (e.filename + ':' + e.lineno)));
+window.addEventListener('unhandledrejection', e => {
+  const r = e.reason;
+  report('rejection', r && r.message || String(r), r && r.stack);
+});
+{
+  let last = Date.now(), wasHidden = document.hidden;
+  document.addEventListener('visibilitychange', () => { wasHidden = wasHidden || document.hidden; });
+  setInterval(() => {
+    const now = Date.now(), late = now - last - 1000;
+    // כשהדף ברקע הדפדפן מאט טיימרים בכוונה – זה לא קיפאון
+    if (late > FREEZE_MS && !wasHidden && !document.hidden) report('freeze', 'הדף לא הגיב ' + Math.round(late / 1000) + ' שניות');
+    last = now; wasHidden = document.hidden;
+  }, 1000);
+}
 
 /* באפליקציה הדף רץ על https://localhost, שקיים רק בתוך האפליקציה. הכניסה עצמה נפתחת בדפדפן החיצוני,
  * ולכן החזרה מגוגל עוברת בכתובת עם scheme של האפליקציה, ו-MainActivity טוען אותה בחזרה ב-WebView. */

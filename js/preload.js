@@ -64,10 +64,20 @@ async function run(onProgress, options){
       .finally(() => onProgress(from + weight * ++finished / fns.length))));
   }
 
+  /* שאילתה שיש לה כבר תשובה שמורה מהכניסה הקודמת לא מעכבת את מסך הפתיחה: הדף מציג את השמורה מיד
+   * (SiteAuth.watch), והתשובה החדשה מהשרת מגיעה ברקע ומעדכנת את המטמון. כך כניסה חוזרת לא מחכה לרשת */
+  const fresh = (name, args) => {
+    const hit = Auth.cached(name, args);
+    const p = Auth.query(name, args);
+    if (hit === undefined) return p;
+    p.catch(() => null);
+    return hit;
+  };
+
   const [me, list] = await stage(0.3, [
-    () => Auth.query('users:me', {}),
-    () => Auth.query('synagogues:mine', {}),
-    () => Auth.query('invitations:mine', {}),
+    () => fresh('users:me', {}),
+    () => fresh('synagogues:mine', {}),
+    () => fresh('invitations:mine', {}),
   ]);
   if (!me || !Array.isArray(list)) return;
   // כמו useSynagogues בדפים: הקהילה הפעילה, ואם היא כבר לא ברשימה – הראשונה
@@ -77,7 +87,7 @@ async function run(onProgress, options){
   if (!syn) return;
 
   const today = dkey(new Date()), features = syn.features || [];
-  const cached = (name, args) => () => Auth.query(name, { synagogueId: sid, ...args });
+  const cached = (name, args) => () => fresh(name, { synagogueId: sid, ...args });
   // לוח הזמנים עצמו מאזין לאלה בלי מטמון (js/settings-sync.js, js/app.js); הבאתם כאן רק מקדימה את התשובה שהדף מחכה לה
   const live = name => () => Auth.client().query(name, { synagogueId: sid });
 

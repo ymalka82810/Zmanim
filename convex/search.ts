@@ -8,6 +8,7 @@ import { enabledFeatures, type Feature } from "./features";
 import { daysBetween, hebrewDateText, nextYahrzeit, todayKey } from "./hebrewDate";
 import { DEFAULT_KIDDUSH_BY, fullSponsorLine, occasionLine } from "./kiddush";
 import { REASONS } from "./aliyot";
+import { isStalePending } from "./schedules";
 import { parseQuery, score } from "../js/search-words.js";
 
 /**
@@ -231,7 +232,7 @@ const SOURCES: Record<SearchKind, Source> = {
         .order("desc")
         .take(100);
       return files
-        .filter((f) => f.deletedAt === undefined && (manager || f.status === "approved"))
+        .filter((f) => f.deletedAt === undefined && (manager || f.status === "approved") && !isStalePending(f))
         .map((f) => ({
           kind: "schedule",
           title: f.title,

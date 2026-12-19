@@ -75,17 +75,27 @@ async function install(update){
   }
 }
 
-async function check(){
-  if (!(window.SiteAuth && SiteAuth.isAuthenticated())) return;
+/* manual: מהכפתור "בדיקת עדכונים" בתפריט (js/menu.js) – מתעלם מ"אחר כך", וזורק שגיאה כשאין רשת.
+ * מחזירה true כשנמצאה גרסה חדשה */
+async function check(manual){
+  if (!(window.SiteAuth && SiteAuth.isAuthenticated())) return false;
   const state = read(), now = Date.now();
   let update;
-  try { update = await findUpdate(); } catch (e) { return; } // בלי אינטרנט – ננסה בפתיחה הבאה
-  if (!update || (state.snoozed === update.versionCode && now - state.snoozedAt < SNOOZE) || !window.SiteDialog) return;
+  try { update = await findUpdate(); } catch (e) { if (manual) throw e; return false; } // בלי אינטרנט – ננסה בפתיחה הבאה
+  if (!update) return false;
+  if ((!manual && state.snoozed === update.versionCode && now - state.snoozedAt < SNOOZE) || !window.SiteDialog) return true;
   const ok = await SiteDialog.confirm(`גרסה חדשה של האפליקציה זמינה (${update.version}).\nלעדכן עכשיו?`, { ok: 'עדכון', cancel: 'אחר כך' });
-  if (ok) return install(update);
-  write(Object.assign(read(), { snoozed: update.versionCode, snoozedAt: Date.now() }));
+  if (ok) install(update);
+  else write(Object.assign(read(), { snoozed: update.versionCode, snoozedAt: Date.now() }));
+  return true;
 }
 
+window.SiteAppUpdate = {
+  native: true,
+  check: manual => check(!!manual),
+  info: () => call('appInfo').then(i => i.versionName || String(i.versionCode)),
+};
+
 // אחרי שמסך הפתיחה נעלם והדף התייצב
-window.addEventListener('load', () => setTimeout(check, 3000));
+window.addEventListener('load', () => setTimeout(() => check(false), 3000));
 })();

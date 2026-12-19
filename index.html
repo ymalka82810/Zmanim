@@ -64,12 +64,19 @@ try { if (sessionStorage.getItem('site.booted') && !/[?&]code=/.test(location.se
     pct.textContent = Math.floor(v) + '%';
     prog.setAttribute('aria-valuenow', Math.floor(v));
   }
-  function frame(){
+  /* המספר עולה תמיד באחוז אחד בכל צעד (1%, 2%, 3%...), גם כשהנתונים מגיעים בקפיצות: מהר עד הערך האמיתי,
+   * ובזמן ההמתנה לשאילתה הבאה בזחילה איטית, עד 12% מעליו לכל היותר (לא עד 100, כדי לא להבטיח סיום שלא קרה) */
+  var last = 0;
+  function frame(now){
     raf = null;
     var t = target();
-    if (t > val) draw(reduced ? t : Math.min(t, val + Math.max((t - val) * 0.2, 0.5)));
-    if (val < t) raf = requestAnimationFrame(frame);
-    else if (val >= 100) close();
+    if (t >= 100 && val >= 100) return close();
+    var ceiling = t >= 100 ? 100 : Math.min(99, t + 12);
+    var gap = val < t ? (t >= 100 ? 8 : 16) : 220;   // מילישניות לכל אחוז
+    if (reduced && val < t) draw(Math.floor(t));
+    else if (val < ceiling && now - last >= gap){ last = now; draw(Math.min(ceiling, Math.floor(val) + 1)); }
+    if (val >= 100) return close();
+    if (val < ceiling) raf = requestAnimationFrame(frame);
   }
   function kick(){ if (!raf && !closing) raf = requestAnimationFrame(frame); }
   function close(){
@@ -189,6 +196,8 @@ try { if (sessionStorage.getItem('site.booted') && !/[?&]code=/.test(location.se
           <option value="35">35 דקות אחרי השקיעה</option><option value="40">40 דקות אחרי השקיעה</option>
           <option value="42">42 דקות אחרי השקיעה</option><option value="72">72 דקות (רבנו תם)</option>
         </select></div>
+      <div class="field"><label class="check"><input type="checkbox" id="weekdays" checked> מתפללים בבית הכנסת גם בימי חול</label>
+        <p class="hint">בלי הסימון אין לוחות לימות השבוע ולחול המועד: הלוח מציג ומדפדף רק בין שבתות וחגים.</p></div>
     </div>
 
     <div class="panel" data-panes="rules design font">

@@ -85,7 +85,9 @@ $('settingsTabs').onclick = e => { const b = e.target.closest('[data-pane]'); if
   showPane($('settingsTabs').querySelector(`[data-pane="${pane}"]`) ? pane : 'shul');
 }
 
-const boardTpl = () => cfg.templates.find(t => t.id === board) || cfg.templates[0];
+/** תבנית שמוצגת בלוח: בלי ימי חול כשהגבאי כיבה אותם (cfg.weekdays === false) */
+const shownTpl = t => cfg.weekdays !== false || t.kind !== 'days';
+const boardTpl = () => cfg.templates.find(t => t.id === board && shownTpl(t)) || cfg.templates.find(shownTpl) || cfg.templates[0];
 
 /*
  * אירועים מיומן הקהילה. בכל אירוע הגבאי בוחר איך הוא מוצג (show): שורה בלוח ("board") – בשורה שהבסיס שלה
@@ -127,6 +129,8 @@ function setBoard(id, day = null) {
 function tplChips(el, id, host, join = null, split = false) {
   const joined = join ? cfg.templates.filter(x => join.includes(x.id)) : [];
   el.innerHTML = cfg.templates.map(x => {
+    // בלוח לא מציגים לשוניות של ימי חול כשהם כבויים; בהגדרות הן נשארות, כדי שאפשר יהיה לערוך אותן
+    if (host === 'luach' && !shownTpl(x)) return '';
     if (joined.length > 1 && joined.includes(x)) {
       if (x !== joined[0]) return '';
       return '<span class="chip-join"><button type="button" class="chip" data-t="' + esc(id) + '" aria-pressed="true">' +
@@ -561,6 +565,8 @@ function applyPage(t) {
  * H – גובה העמוד בפיקסלים. מחזיר את מספר העמודים ואת החלק (0–1) של העמוד האחרון שבשימוש.
  */
 function paginate(el, H) {
+  // גובה עמוד לא תקין (0 או NaN, למשל כשהלוח מוסתר) היה משאיר את הלולאה שלמטה בלי התקדמות – והדף היה נתקע
+  if (!(H > 0)) return { pages: 1, last: 0 };
   const units = [];
   const unit = (a, b, repeat = 0) => {
     const r1 = a.getBoundingClientRect(), r2 = b.getBoundingClientRect();
@@ -669,6 +675,7 @@ function fill() {
   $('tz').value = cfg.tz;
   $('il').value = cfg.il ? '1' : '0';
   $('havdalah').value = String(cfg.havdalah);
+  $('weekdays').checked = cfg.weekdays !== false;
   $('custom').hidden = cfg.city !== 'custom';
   renderTemplates();
 }
@@ -1285,6 +1292,7 @@ bind('lng', v => { cfg.lng = Number(v); });
 bind('tz', v => { cfg.tz = v; cursor = null; });
 bind('il', v => { cfg.il = v === '1'; cursor = null; });
 bind('havdalah', v => { cfg.havdalah = v; });
+$('weekdays').addEventListener('change', () => { cfg.weekdays = $('weekdays').checked; cursor = null; changed(); renderLuach(); });
 bind('font', v => { selTpl().font = v; renderFontSample(); renderLayouts(); });
 bind('theme', v => { selTpl().theme = v; renderFontSample(); renderLayouts(); });
 bind('paper', v => { selTpl().paper = v; });

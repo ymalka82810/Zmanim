@@ -10,8 +10,15 @@ permissions:
   contents: read
 
 jobs:
+  # ארבעה תהליכים במקביל, כל אחד עם רבע מהבדיקות לפי הזמן המשוער שלהן (test/run.js, WEIGHTS),
+  # כך שכולם מסתיימים בערך יחד. החלוקה: node test/run.js --list=4
   test:
+    name: Tests (${{ matrix.shard }}/4)
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v5
 
@@ -21,4 +28,4 @@ jobs:
           cache: npm
 
       - run: npm ci
-      - run: npm test
+      - run: node test/run.js --shard=${{ matrix.shard }}/4
