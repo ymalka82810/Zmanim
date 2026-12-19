@@ -26,10 +26,16 @@ function payloadOf(design) {
   return rest;
 }
 
+/* העיצוב כולל את התמונה ואת הגופנים (מגה-בייטים), ולכן הגיבוב של כל עיצוב במכשיר מחושב פעם אחת ולא בכל עדכון מהענן */
+const hashed = new WeakMap();   // העיצוב ← הגיבוב שלו
+
 async function hashDesign(design) {
+  const known = hashed.get(design);
+  if (known && designs.has(known)) return { hash: known, get text() { return JSON.stringify(payloadOf(design)); } };
   const text = JSON.stringify(payloadOf(design));
   const hash = await sha256(text);
   designs.set(hash, JSON.parse(text));
+  hashed.set(design, hash);
   return { hash, text };
 }
 

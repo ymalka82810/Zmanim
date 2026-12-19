@@ -272,6 +272,88 @@ function stepPoster(dir) {
   if (next) { posterId = next._id; renderLuach(); }
 }
 
+/*
+ * תמונות הלוח בעיצוב מקובץ. ציור עמוד כזה כבד (ניתוח הפיקסלים של כל התמונה וקידוד PNG), שנייה ויותר בטלפון,
+ * ובזמן הציור הדף לא מגיב. בטעינת הדף הלוח מתבקש כמה פעמים – מהמטמון ואחר כך מהשרת (הגדרות, קידושים, אירועים) –
+ * ולרוב עם אותם ערכים. לכן כל עמוד נשמר לפי חתימה של העיצוב והערכים שלו: בזיכרון, ובמטמון הדפדפן לפתיחה הבאה
+ * (לפי גרסת האתר, כך שקוד ציור חדש מצייר מחדש). מצוירים רק עמודים חדשים, אחד בכל פעם, ועמוד שכבר לא מוצג לא מצויר.
+ */
+const RENDER_CACHE = 'zmanim-render', RENDER_KEEP = 8;
+const designKeys = new WeakMap();   // העיצוב ← החתימה שלו (העיצוב כולל את התמונה, ולכן מחשבים פעם אחת)
+const rendered = new Map();         // חתימת עמוד ← Promise לכתובת התמונה (object URL)
+let wantedPages = new Set();        // חתימות העמודים של הלוח המוצג
+let renderQueue = Promise.resolve();
+
+/** גיבוב FNV-1a של טקסט (לחתימה, לא לאבטחה) */
+function quickHash(s) {
+  let h1 = 0x811c9dc5, h2 = 0x01000193;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193);
+    h2 = Math.imul(h2 ^ c, 0x5bd1e995);
+  }
+  return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + s.length.toString(36);
+}
+function pageKey(design, v) {
+  let k = designKeys.get(design);
+  if (!k) { k = quickHash(JSON.stringify(design)); designKeys.set(design, k); }
+  return k + '-' + quickHash(JSON.stringify(v));
+}
+
+/* גרסת האתר: שם המטמון של ה-service worker (luach-...). בלי service worker (שרת מקומי, אפליקציה) אין מטמון קבוע לתמונות */
+const siteStamp = (async () => {
+  try { return (await caches.keys()).find(n => n.startsWith('luach-')) || null; } catch (e) { return null; }
+})();
+
+function canvasBlob(canvas) {
+  return new Promise((ok, fail) => canvas.toBlob(b => b ? ok(b) : fail(new Error('toBlob')), 'image/png'));
+}
+
+/** כתובת התמונה של עמוד i בלוח l (key – החתימה שלו): מהזיכרון, מהמטמון, או ציור חדש */
+function pageUrl(l, i, key) {
+  if (!rendered.has(key)) {
+    const p = (async () => {
+      const stamp = await siteStamp;
+      const req = stamp && new Request(new URL('__render/' + stamp + '/' + key + '.png', location.href).href);
+      if (req) {
+        try {
+          const hit = await (await caches.open(RENDER_CACHE)).match(req);
+          if (hit) return URL.createObjectURL(await hit.blob());
+        } catch (e) { /* אין מטמון */ }
+      }
+      // ציור אחד בכל פעם, ורק אם העמוד עדיין מוצג כשמגיע תורו
+      const blob = await (renderQueue = renderQueue.catch(() => {}).then(async () => {
+        if (!wantedPages.has(key)) throw Object.assign(new Error('stale'), { stale: true });
+        // רגע לדפדפן לצייר את הדף ולהגיב ללחיצות לפני הציור הכבד
+        await new Promise(r => setTimeout(r, 30));
+        return canvasBlob(await templateCanvas(l.design, l.pages[i]));
+      }));
+      if (req) keepRender(req, blob);
+      return URL.createObjectURL(blob);
+    })();
+    p.catch(() => rendered.delete(key));
+    rendered.set(key, p);
+    // תמונות של לוחות שכבר לא מוצגים משתחררות מהזיכרון
+    for (const [k, q] of rendered) {
+      if (rendered.size <= RENDER_KEEP) break;
+      if (wantedPages.has(k) || k === key) continue;
+      rendered.delete(k);
+      q.then(url => URL.revokeObjectURL(url), () => {});
+    }
+  }
+  return rendered.get(key);
+}
+
+/** שמירת תמונה במטמון הדפדפן, עם RENDER_KEEP התמונות האחרונות בלבד */
+async function keepRender(req, blob) {
+  try {
+    const c = await caches.open(RENDER_CACHE);
+    await c.put(req, new Response(blob, { headers: { 'Content-Type': 'image/png' } }));
+    const old = await c.keys();
+    for (const r of old.slice(0, Math.max(0, old.length - RENDER_KEEP))) await c.delete(r);
+  } catch (e) { /* אין מקום או אין מטמון – בפעם הבאה פשוט מציירים */ }
+}
+
 /** העמודים של הלוח כקנבסים: עמוד לכל יום בעיצוב מקובץ, או עמוד אחד בעיצוב של האתר */
 const drawLuach = async l => l.design ? Promise.all(l.pages.map(v => templateCanvas(l.design, v)))
   : [await luachCanvas(l, l.tpl.font, l.tpl.sizes, l.tpl.theme, l.tpl.layout, pageOf(l.tpl), l.tpl.cols)];
@@ -366,11 +448,17 @@ function renderLuach() {
     const l = current;
     // עיצוב מלוח קיים הוא תמונה, ותבנית התצוגה (למשל מסגרת) לא חלה עליו
     delete $('luach').dataset.layout;
-    $('luach').innerHTML = l.pages.map((v, i) => '<div class="lp" data-p="' + i + '"><img class="luach-img" alt="' + esc(v.title) + '"></div>').join('');
-    drawLuach(l).then(pages => {
-      if (current !== l) return;
-      $('luach').querySelectorAll('.lp').forEach((el, i) => { el.querySelector('img').src = pages[i].toDataURL('image/png'); });
-    }).catch(() => { if (current === l) $('luach').innerHTML = luachHtml(l, false, l.tpl.cols); });
+    const keys = l.pages.map(v => pageKey(l.design, v));
+    wantedPages = new Set(keys);
+    const shown = [...$('luach').querySelectorAll(':scope > .lp')].map(el => el.dataset.k);
+    // אותם עמודים שכבר מוצגים (הנתונים מהשרת זהים למה שהיה במטמון): לא נוגעים בדף
+    if (shown.join('|') !== keys.join('|')) {
+      $('luach').innerHTML = l.pages.map((v, i) => '<div class="lp" data-p="' + i + '" data-k="' + keys[i] + '"><img class="luach-img" alt="' + esc(v.title) + '"></div>').join('');
+      $('luach').querySelectorAll(':scope > .lp').forEach((el, i) => {
+        pageUrl(l, i, keys[i]).then(url => { if (el.isConnected) el.querySelector('img').src = url; })
+          .catch(e => { if (current === l && !e.stale) $('luach').innerHTML = luachHtml(l, false, l.tpl.cols); });
+      });
+    }
   } else {
     $('luach').innerHTML = luachHtml(current, boardEditing, current.tpl.cols);
   }
