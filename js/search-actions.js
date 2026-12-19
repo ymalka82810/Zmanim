@@ -106,6 +106,8 @@ export const ACTIONS = [
 
   /* ---------- החשבון שלי ---------- */
   { page: 'account/', title: 'יציאה מהחשבון', words: 'התנתקות', go: '#btnSignOut' },
+  { page: 'account/', title: 'מצב יום ולילה', words: 'תצוגה כהה בהיר חושך הגדרות אישיות', go: '#themeSeg' },
+  { page: 'account/', title: 'מעבר לקהילה אחרת', words: 'החלפת קהילה פעילה', go: '.syn-grid' },
   { page: 'account/', title: 'פתיחת קהילה חדשה', words: 'יצירה', go: '#btnNewSyn' },
   { page: 'account/', title: 'פרטי הקהילה', words: 'שם עיר', go: '[data-open="{sid}"]|#editSynForm', who: 'manager' },
   { page: 'account/', title: 'הזמנת חבר לקהילה', words: 'הזמנה מייל גוגל', go: '[data-open="{sid}"]|#inviteForm', who: 'manager' },

@@ -95,12 +95,17 @@ try { if (sessionStorage.getItem('site.booted') && !/[?&]code=/.test(location.se
     var finish = function(){ dataDone = true; data = 1; kick(); };
     // בלי רשת השאילתות יחכו עד שהחיבור יחזור; הדפים יציגו את מה שכבר שמור במכשיר
     if (!window.SitePreload || navigator.onLine === false) return finish();
-    SitePreload.run(function(f){ data = Math.max(data, f); kick(); }, { signingIn: signingIn }).then(finish, finish);
+    var run = SitePreload.run(function(f){ data = Math.max(data, f); kick(); }, { signingIn: signingIn });
+    /* משתמש שכבר נכנס בעבר: יש במכשיר את מה שהשרת ענה בפעם הקודמת, והדף מציג אותו מיד. לא מחכים לרשת
+     * (חיבור לשרת, רענון ההתחברות, שאילתות שאין להן מטמון): מסך הפתיחה נסגר כשהדף מוכן, והנתונים מתעדכנים ברקע */
+    var A = window.SiteAuth;
+    if (!signingIn && A && A.cached('users:me', {}) && A.cached('synagogues:mine', {})) return finish();
+    run.then(finish, finish);
   }
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', startData); else startData();
   if (document.readyState === 'complete') loaded = true; else addEventListener('load', function(){ loaded = true; kick(); });
   // רשת איטית: לא נועלים את המשתמש מאחורי מסך הפתיחה. הנתונים ממשיכים להיטען ברקע
-  setTimeout(function(){ gaveUp = true; kick(); }, 4000);
+  setTimeout(function(){ gaveUp = true; kick(); }, 2500);
   kick();
 })();
 </script>

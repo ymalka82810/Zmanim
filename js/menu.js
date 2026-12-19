@@ -354,18 +354,28 @@ function versionBox(){
   box.className = 'sm-version';
   box.innerHTML = '<h2>גרסה</h2><div class="sm-version-row"><span class="sm-version-name">…</span><button type="button" class="sm-version-check">בדיקת עדכונים</button></div><div class="sm-version-msg" aria-live="polite"></div>';
   const name = box.querySelector('.sm-version-name'), btn = box.querySelector('.sm-version-check'), msg = box.querySelector('.sm-version-msg');
+  /* באפליקציה – גרסת ה-APK (1.0.N) מהחלק ה-native, בכל דף. js/app-update.js נטען רק בדף הבית, ולכן כאן פונים ישירות ל-AppUpdater */
+  const cap = window.Capacitor;
+  const native = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
+  const appVersion = () => cap.nativePromise('AppUpdater', 'appInfo').then(i => i.versionName || String(i.versionCode));
   const show = () => {
-    const native = window.SiteAppUpdate && SiteAppUpdate.native;
-    (native ? SiteAppUpdate.info() : siteVersion()).then(v => { name.textContent = v || 'לא ידועה'; }, () => { name.textContent = 'לא ידועה'; });
+    (native ? appVersion() : siteVersion()).then(v => { name.textContent = v || 'לא ידועה'; }, () => { name.textContent = 'לא ידועה'; });
   };
   show();
-  // js/app-update.js נטען אחרי הקובץ הזה; אחרי load ידוע אם זו האפליקציה
-  if (document.readyState !== 'complete') window.addEventListener('load', show);
+  /* באפליקציה בדף שאינו דף הבית: טוענים את js/app-update.js רק כשלוחצים על "בדיקת עדכונים".
+   * הבדיקה האוטומטית שלו רצה ב-load, שכבר עבר, ולכן היא לא רצה שוב בכל מעבר דף */
+  const appUpdater = () => window.SiteAppUpdate ? Promise.resolve(window.SiteAppUpdate) : new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = new URL('js/app-update.js', ROOT).href;
+    s.onload = () => window.SiteAppUpdate ? resolve(window.SiteAppUpdate) : reject(new Error('app-update'));
+    s.onerror = reject;
+    document.head.appendChild(s);
+  });
   btn.addEventListener('click', async () => {
     btn.disabled = true;
     msg.textContent = 'בודק…';
     try {
-      const found = window.SiteAppUpdate && SiteAppUpdate.native ? await SiteAppUpdate.check(true) : await siteUpdate();
+      const found = native ? await (await appUpdater()).check(true) : await siteUpdate();
       msg.textContent = found ? 'נמצאה גרסה חדשה' : 'זו הגרסה האחרונה';
     } catch (e) {
       msg.textContent = 'לא ניתן לבדוק עכשיו. בדקו את החיבור לאינטרנט.';
@@ -376,11 +386,20 @@ function versionBox(){
   });
   return box;
 }
-/* גרסת קבצי האתר: שם המטמון של ה-service worker (luach-<hash>), מקוצר */
+/* גרסת קבצי האתר מתוך שם המטמון של ה-service worker: luach-<גרסה>-<hash>. הגרסה (1.0.N) נכתבת בפרסום לאתר
+ * (.github/workflows/pages-deploy.yml); בשרת המקומי אין גרסה, ומוצג "פיתוח" */
 async function siteVersion(){
   if (!('caches' in window)) return '';
-  const k = (await caches.keys()).filter(k => k.startsWith('luach-')).pop();
-  return k ? k.slice(6, 13) : '';
+  const keys = (await caches.keys()).filter(k => k.startsWith('luach-'));
+  const named = keys.map(k => k.match(/^luach-(\d+\.\d+\.\d+)-/)).filter(Boolean)
+    .map(m => m[1]).sort((a, b) => cmpVersion(b, a));
+  if (named.length) return named[0];
+  return keys.length ? 'פיתוח' : '';
+}
+function cmpVersion(a, b){
+  const x = a.split('.').map(Number), y = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i];
+  return 0;
 }
 /* true אם ה-service worker מצא גרסה חדשה (היא תותקן, ו-controllerchange ירענן את הדף) */
 async function siteUpdate(){
@@ -430,29 +449,7 @@ function build(){
     badges.links.push({ page: p, path: p.path, title: p.title, a, count });
   }
 
-  if (window.SiteTheme){
-    const h = document.createElement('h2');
-    h.textContent = 'תצוגה';
-    h.style.marginTop = '22px';
-    const seg = document.createElement('div');
-    seg.className = 'sm-theme';
-    seg.setAttribute('role', 'group');
-    seg.setAttribute('aria-label', 'מצב תצוגה');
-    const choices = [['auto', 'אוטומטי'], ['light', 'יום'], ['dark', 'לילה']];
-    const mark = () => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pref === SiteTheme.pref)));
-    for (const [pref, label] of choices){
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.dataset.pref = pref;
-      b.textContent = label;
-      b.addEventListener('click', () => { SiteTheme.set(pref); mark(); });
-      seg.appendChild(b);
-    }
-    mark();
-    document.addEventListener('sitethemechange', mark);
-    main.append(h, seg);
-  }
-
+  // ערכת התצוגה (יום/לילה) ושאר ההגדרות האישיות נמצאות בדף "החשבון שלי"
   main.appendChild(versionBox());
 
   const btn = bar.querySelector('.sm-btn');

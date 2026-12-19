@@ -29,6 +29,16 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0   # כל ההיסטוריה, למספר הגרסה
+
+      # מספר גרסה X.Y.Z לאתר (מוצג בתפריט): 1.0.N, כש-N הוא מספר ה-commits ששינו את sw.js, כלומר את קבצי האתר.
+      # הוא נכתב לשם המטמון (luach-1.0.N-<hash>), ולכן לא משתנה כשמשנים רק את השרת או את המסמכים, והמשתמשים לא מורידים את האתר מחדש סתם
+      - name: Stamp the site version
+        run: |
+          n=$(git rev-list --count HEAD -- sw.js)
+          sed -i -E "s/const CACHE = 'luach-([0-9a-f]+)';/const CACHE = 'luach-1.0.$n-\1';/" sw.js
+          grep -q "const CACHE = 'luach-1.0.$n-" sw.js || { echo "::error::Could not stamp the version into sw.js"; exit 1; }
+          echo "### Site version 1.0.$n" >> "$GITHUB_STEP_SUMMARY"
 
       # האתר הוא התיקייה כולה, בלי קבצי הפיתוח (כמו בפרסום מהענף, שמפרסם את שורש המאגר)
       - name: Prepare the site

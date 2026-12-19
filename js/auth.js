@@ -112,15 +112,38 @@ const RETRY_BACKOFF = [500, 2000, 5000];   // המתנה לפני כל ניסי�
 
 let refreshingSince = 0;   // מתי התחיל הרענון שעוד לא הסתיים (0 – אין רענון)
 
-async function fetchToken({ forceRefreshToken }){
-  if (!forceRefreshToken) return read(TOKEN_KEY);
-  const refreshToken = read(REFRESH_KEY);
-  if (!refreshToken) return null;
+/* מתי פג תוקף הטוקן (מילישניות), מתוך ה-JWT עצמו; null אם אי אפשר לדעת */
+function tokenExpiry(token){
+  try {
+    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const exp = JSON.parse(atob(part + '='.repeat((4 - part.length % 4) % 4))).exp;
+    return Number.isFinite(exp) ? exp * 1000 : null;
+  } catch(e){ return null; }
+}
+
+/* רענון אחד בכל פעם: כמה קריאות במקביל (הדף, preload) מחכות לאותו רענון */
+let refreshing = null;
+function fetchToken({ forceRefreshToken }){
+  if (!forceRefreshToken){
+    const token = read(TOKEN_KEY);
+    /* טוקן שכבר פג (האפליקציה הייתה סגורה יותר משעה): מרעננים מיד, לפני ששולחים אותו לשרת.
+     * אחרת השרת דוחה אותו, ה-ConvexClient מנתק את החיבור, מרענן ומתחבר מחדש – ובכל הזמן הזה הדף מחכה */
+    const exp = token && tokenExpiry(token);
+    if (!token || !exp || exp - Date.now() > 30000) return Promise.resolve(token);
+  }
+  if (!refreshing) refreshing = refreshToken().finally(() => { refreshing = null; });
+  // בלי רשת הרענון נכשל והטוקנים נשמרים: ממשיכים עם הישן, כמו קודם, כדי שהדפים יציגו את מה ששמור ולא יבקשו להתחבר
+  return forceRefreshToken ? refreshing : refreshing.then(t => t || read(TOKEN_KEY));
+}
+
+async function refreshToken(){
+  const saved = read(REFRESH_KEY);
+  if (!saved) return null;
   refreshingSince = Date.now();
   try {
     for (let retry = 0; ; retry++){
       try {
-        const { tokens } = await unauthenticatedAction('auth:signIn', { refreshToken });
+        const { tokens } = await unauthenticatedAction('auth:signIn', { refreshToken: saved });
         return applyTokens(tokens ?? null);
       } catch(e){
         if (isNetworkError(e) && retry < RETRY_BACKOFF.length){

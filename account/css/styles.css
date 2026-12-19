@@ -134,3 +134,9 @@ input[type=text],input[type=email],input[type=search],input[type=url],select,tex
   #qrPrint .qr svg{width:420px;height:420px}
   #qrPrint p{font-size:26px;margin-top:24px}
 }
+/* יומן כשלים: הטקסט המלא (לא שורה אחת מקוצרת), אפשר לסמן אותו, וכפתור העתקה לכל כשל */
+.log-row{align-items:flex-start}
+.log-row .info .n{white-space:normal}
+.log-row .info .e{white-space:pre-wrap;overflow-wrap:anywhere;text-overflow:clip;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.78rem;-webkit-user-select:text;user-select:text}
+.log-row .btn{flex:none;padding:6px 10px;font-size:.85rem}
+.sechead .small-btn{padding:6px 10px;font-size:.85rem}

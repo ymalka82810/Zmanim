@@ -468,8 +468,30 @@ function renderSignedOut(app){
     }
   }
   html += `<button class="btn btn-google" id="btnSignIn">כניסה עם Google</button>`;
+  html += `<div class="sechead"><h2>הגדרות אישיות</h2></div>${renderThemeCard()}`;
   app.innerHTML = html;
   $('#btnSignIn').addEventListener('click', signIn);
+  bindThemeCard(app);
+}
+
+/* יום / לילה (js/theme.js): הבחירה נשמרת במכשיר הזה, וחלה על כל הדפים */
+const THEME_CHOICES = [['auto', 'אוטומטי'], ['light', 'יום'], ['dark', 'לילה']];
+function renderThemeCard(){
+  if (!window.SiteTheme) return '';
+  return `<div class="card">
+    <h3>תצוגה</h3>
+    <p class="muted small">אוטומטי: מצב יום מהנץ עד השקיעה, ומצב לילה מהשקיעה עד הנץ. הבחירה נשמרת במכשיר הזה.</p>
+    <div class="sm-theme" id="themeSeg" role="group" aria-label="תצוגה">
+      ${THEME_CHOICES.map(([pref, label]) => `<button type="button" data-pref="${pref}" aria-pressed="${SiteTheme.pref === pref}">${label}</button>`).join('')}
+    </div>
+  </div>`;
+}
+let themeListening = false;
+function markTheme(){ document.querySelectorAll('#themeSeg [data-pref]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pref === SiteTheme.pref))); }
+function bindThemeCard(app){
+  if (!window.SiteTheme) return;
+  app.querySelectorAll('#themeSeg [data-pref]').forEach(b => b.addEventListener('click', () => { SiteTheme.set(b.dataset.pref); markTheme(); }));
+  if (!themeListening){ themeListening = true; document.addEventListener('sitethemechange', markTheme); }
 }
 
 /* מתג תצוגת משתמש רגיל (SiteView ב-js/menu.js): מוצג רק לגבאי או רב. המעבר טוען את הדף מחדש, כך שכל הדפים נבנים לפי התצוגה הנבחרת */
@@ -587,6 +609,8 @@ function renderSignedIn(app){
     </div>
     <button class="btn sec" id="btnSignOut">יציאה</button>
   </div>
+  <div class="sechead"><h2>הגדרות אישיות</h2></div>
+  ${renderThemeCard()}
   ${renderViewMode()}
   ${renderPushCard()}
   ${me.needsHebrewName ? renderHebrewNameCard() : ''}
@@ -606,6 +630,7 @@ function renderSignedIn(app){
   if (showErrorLogs(me)) html += renderErrorLogs();
   app.innerHTML = html;
   $('#btnSignOut').addEventListener('click', signOut);
+  bindThemeCard(app);
   app.querySelectorAll('#viewSeg [data-view]').forEach(b => b.addEventListener('click', () => {
     const toMember = b.dataset.view === 'member';
     if (toMember === window.SiteView.active()) return;
@@ -622,26 +647,52 @@ function renderSignedIn(app){
     el.addEventListener('click', () => openDetail(el.dataset.open));
     el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openDetail(el.dataset.open); } });
   });
+  if (showErrorLogs(me)) bindErrorLogs(app);
   if (S.detail) renderDetailSheet();
 }
 
+function errorLogText(l){
+  return [l.source + ' · ' + new Date(l.at).toLocaleString('he-IL'), l.message, l.detail].filter(Boolean).join('\n');
+}
+/* העתקה ללוח: navigator.clipboard, ואם הוא לא זמין (דפדפן ישן, WebView) – דרך שדה טקסט זמני */
+async function copyText(text){
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch(e){
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch(_){ /* לא נתמך */ }
+    ta.remove();
+    return ok;
+  }
+}
 function renderErrorLogs(){
-  let html = `<div class="sechead"><h2>יומן כשלים</h2></div><div class="card">`;
+  let html = `<div class="sechead"><h2>יומן כשלים</h2>${S.errorLogs && S.errorLogs.length ? '<button class="btn ghost small-btn" id="btnCopyAllLogs">העתקת הכל</button>' : ''}</div><div class="card">`;
   if (S.errorLogs === null){
     html += `<p class="muted">טוען…</p>`;
   } else if (!S.errorLogs.length){
     html += `<p class="muted">אין כשלים רשומים.</p>`;
   } else {
-    html += S.errorLogs.map(l => `
-      <div class="member-row">
+    html += S.errorLogs.map((l, i) => `
+      <div class="member-row log-row">
         <div class="info">
           <div class="n">${esc(l.source)} · ${esc(new Date(l.at).toLocaleString('he-IL'))}</div>
-          <div class="e">${esc(l.message)}${l.detail ? '<br>' + esc(l.detail) : ''}</div>
+          <div class="e" dir="auto">${esc(l.message)}${l.detail ? '<br>' + esc(l.detail) : ''}</div>
         </div>
+        <button class="btn ghost" data-copy-log="${i}" aria-label="העתקת הכשל" title="העתקת הכשל">העתקה</button>
       </div>`).join('');
   }
   html += `</div>`;
   return html;
+}
+function bindErrorLogs(app){
+  const done = ok => toast(ok ? 'הועתק' : 'לא ניתן להעתיק במכשיר הזה');
+  app.querySelectorAll('[data-copy-log]').forEach(b => b.addEventListener('click', async () => {
+    const l = S.errorLogs && S.errorLogs[+b.dataset.copyLog];
+    if (l) done(await copyText(errorLogText(l)));
+  }));
+  $('#btnCopyAllLogs')?.addEventListener('click', async () => done(await copyText(S.errorLogs.map(errorLogText).join('\n\n'))));
 }
 
 function sheetCreateSynagogue(){

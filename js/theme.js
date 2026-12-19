@@ -1,6 +1,6 @@
 /* מצב יום ומצב לילה לכל דפי האתר: יום מהנץ עד השקיעה, לילה מהשקיעה עד הנץ.
  * המיקום: GPS של המכשיר (נשמר במכשיר), ואם אין – העיר מהגדרות הלוח, ואם אין – ירושלים.
- * מהתפריט אפשר לקבוע ידנית יום או לילה; הבחירה נשמרת במכשיר.
+ * בדף "החשבון שלי" (הגדרות אישיות) אפשר לקבוע ידנית יום או לילה; הבחירה נשמרת במכשיר.
  * נטען ב-head כסקריפט רגיל, כדי שהצבעים ייקבעו לפני שהדף מוצג.
  */
 (function(){
@@ -10,6 +10,20 @@ const BAR_COLOR = { light: '#1e3a63', dark: '#12213b' };
 const JERUSALEM = { lat: 31.769, lng: 35.2163 };
 const RAD = Math.PI / 180, DAY = 86400000;
 const root = document.documentElement;
+
+/* כללים לכל הדפים, לפני הציור הראשון:
+ * - בלי ההבהוב הכחול של אנדרואיד בכל לחיצה (tap highlight). במקומו כפתור שנלחץ מתכהה מעט, כדי שתהיה תחושה שהלחיצה נקלטה.
+ * - מעבר בין דפים (view transition): הדף הקודם נשאר על המסך עד שהחדש מוכן ומתחלף בהחלקה, במקום מסך לבן באמצע. */
+{
+  const s = document.createElement('style');
+  s.textContent = '@view-transition{navigation:auto}' +
+    'html{-webkit-tap-highlight-color:transparent}' +
+    '*{-webkit-tap-highlight-color:transparent}' +
+    'button:not(:disabled):active,a.btn:active,a.btn-link:active,a.iconbtn:active,[role="button"]:active{filter:brightness(.9)}' +
+    '::view-transition-old(root),::view-transition-new(root){animation-duration:.18s}' +
+    '@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}';
+  document.head.appendChild(s);
+}
 
 function read(key){ try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
 function write(key, v){ try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* אין גישה לאחסון */ } }

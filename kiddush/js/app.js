@@ -17,8 +17,7 @@ const ICON = {
   gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>',
   bell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',
   right:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>',
-  left:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15 6-6 6 6 6"/></svg>',
-  swap:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>'
+  left:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15 6-6 6 6 6"/></svg>'
 };
 
 function shiftMonth(dir){
@@ -163,7 +162,6 @@ function headerHTML(){
   if (window.SiteMenu) SiteMenu.setCommunity({ _id: S.sid, name: s.name, il: s.il });
   return `<header class="top">
     <div class="shul"><h1>לוח קידושים</h1><small>${esc(s.city||'')}${s.city?', ':''}${s.il?'ארץ ישראל':'חוץ לארץ'} | ${ROLE_LABEL[myRole()]}</small></div>
-    ${S.synagogues.length > 1?`<button class="iconbtn" data-act="switchSyn" aria-label="החלפת קהילה">${ICON.swap}</button>`:''}
     <a class="iconbtn" href="../community-calendar/" aria-label="יומן הקהילה והאירועים" title="יומן הקהילה והאירועים" style="color:inherit">${ICON.cal}</a>
     <button class="iconbtn" data-act="notes" aria-label="התראות">${ICON.bell}${unread?`<span class="dot">${unread}</span>`:''}</button>
   </header>`;
@@ -496,12 +494,6 @@ function notesSheet(){
     <div class="li ${n.read?'':'unread'}"><div class="grow"><div>${esc(n.text)}</div><div class="meta">${esc(fmtTime(n.at))}</div></div></div>`).join('')}</div>` : '<p class="muted">אין התראות חדשות.</p>'));
   if (list.some(n => !n.read) || isManager()) call('kiddush:markRead', {}).catch(e => console.warn(e));
 }
-function switchSheet(){
-  openSheet(sheetHead('קהילה') + `<div class="list">${S.synagogues.map(s => `<div class="li"><div class="grow"><div class="t">${esc(s.name)}</div><div class="meta">${esc(s.city||'')}</div></div>
-    ${s._id===S.sid?'<span class="pill">נוכחית</span>':`<button class="btn sec" data-act="setSyn" data-sid="${s._id}">מעבר</button>`}</div>`).join('')}</div>
-    <div class="row" style="margin-top:14px"><a class="btn ghost" href="${ACCOUNT_URL}">הצטרפות לקהילה אחרת</a></div>`);
-}
-
 /* ---------- ICS ---------- */
 function calEvent(k){
   const s = syn(), sl = slotFor(k, !!s.il), nd = new Date(sl.date); nd.setDate(nd.getDate()+1);
@@ -569,8 +561,6 @@ const A = {
   slot: d => slotSheet(d.k),
   close: closeSheet,
   notes: notesSheet,
-  switchSyn: switchSheet,
-  setSyn: d => { Auth.setActiveSynagogueId(d.sid); closeSheet(); S.view = 'cal'; attach(d.sid); renderAll(); },
   viewTerms: () => { S.view = 'terms'; renderAll(); window.scrollTo(0,0); },
   termsVer: d => termsVerSheet(d.v),
   editTerms: editTermsSheet,
