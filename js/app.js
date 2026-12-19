@@ -54,7 +54,28 @@ function toast(text, err) {
 
 /* ---------- לשוניות ---------- */
 
+/* הלוח וההגדרות הם שני דפים: index.html מציג את הלוח, ו-index.html?settings את הגדרות לוח הזמנים (רק לגבאי ולרב,
+ * js/community.js). נכנסים להגדרות מ"החשבון שלי" ← הגדרות הקהילה. עורך התבנית (template) נפתח בשניהם.
+ * מעבר מאחד לשני שומר קודם את מה שנערך ומחכה לשמירה בקהילה */
+const SETTINGS_MODE = new URLSearchParams(location.search).has('settings');
+let leaving = false;
+async function switchPage(toSettings) {
+  if (leaving) return;
+  leaving = true;
+  flush();
+  try { if (sync && sync.idle) await sync.idle(); } catch (e) { /* הסנכרון עוד לא התחיל */ }
+  location.href = location.pathname + (toSettings ? '?settings' : '');
+}
+if (SETTINGS_MODE) {
+  document.title = 'הגדרות לוח הזמנים';
+  document.querySelector('header.top h1').textContent = 'הגדרות לוח הזמנים';
+  const barTitle = document.querySelector('.sm-title');
+  if (barTitle) barTitle.textContent = 'הגדרות לוח הזמנים';
+}
+
 function showTab(name) {
+  if (name === 'settings' && !SETTINGS_MODE) return switchPage(true);
+  if (name === 'luach' && SETTINGS_MODE) return switchPage(false);
   flush();
   if (remoteLater && name !== 'template') { const [next, by] = remoteLater; applyRemote(next, by); }
   for (const n of ['luach', 'settings']) $('tab-' + n).setAttribute('aria-selected', String(n === name));
@@ -63,11 +84,13 @@ function showTab(name) {
 }
 $('tab-luach').onclick = () => showTab('luach');
 $('tab-settings').onclick = () => showTab('settings');
-$('goSettings').onclick = () => showTab('settings');
+// ההגדרות נפתחות מ"החשבון שלי" ← הגדרות הקהילה
+$('goSettings').onclick = () => { location.href = 'account/'; };
 // "חזרה" באפליקציה: מעורך התבנית (עם אישור לביטול), ומההגדרות ללוח
 SiteBack.add(() => {
   if (!$('view-template').hidden) { $('tplCancel').click(); return true; }
-  if (!$('view-settings').hidden) { showTab('luach'); return true; }
+  // בדף ההגדרות "חזרה" חוזר לדף הקודם (החשבון שלי)
+  if (!SETTINGS_MODE && !$('view-settings').hidden) { showTab('luach'); return true; }
   return false;
 });
 

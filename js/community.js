@@ -21,14 +21,19 @@ function showLocalDemo(){
   show('app');
 }
 
+/* הגדרות לוח הזמנים נפתחות כדף נפרד (?settings), רק מ"החשבון שלי" ← הגדרות הקהילה, ורק לגבאי ולרב */
+const SETTINGS_MODE = new URLSearchParams(location.search).has('settings');
 function show(view){
+  if (SETTINGS_MODE && view === 'member') {
+    return gate('הגדרות לוח הזמנים זמינות רק לגבאי ולרב של הקהילה.', '<a class="btn-link" href="./">ללוח הזמנים</a>');
+  }
   const manager = view === 'app';
-  document.querySelector('header nav.tabs').hidden = !manager;
   $('view-gate').hidden = view !== 'gate';
   $('view-community').hidden = view !== 'member';
-  if (manager) { if ($('view-settings').hidden && $('view-template').hidden) $('view-luach').hidden = false; }
+  const main = SETTINGS_MODE ? 'view-settings' : 'view-luach';
+  if (manager) { if ($('view-settings').hidden && $('view-template').hidden && $('view-luach').hidden) $(main).hidden = false; }
   else for (const id of ['view-luach', 'view-settings', 'view-template']) $(id).hidden = true;
-  $('communityPanel').hidden = !manager;
+  $('communityPanel').hidden = !manager || SETTINGS_MODE;
 }
 
 function gate(text, button){

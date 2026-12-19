@@ -140,3 +140,11 @@ input[type=text],input[type=email],input[type=search],input[type=url],select,tex
 .log-row .info .e{white-space:pre-wrap;overflow-wrap:anywhere;text-overflow:clip;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.78rem;-webkit-user-select:text;user-select:text}
 .log-row .btn{flex:none;padding:6px 10px;font-size:.85rem}
 .sechead .small-btn{padding:6px 10px;font-size:.85rem}
+/* הגדרות הקהילה: שורה לכל תחום, עם כפתור שפותח את העורך שלו */
+.set-list{padding-top:4px;padding-bottom:4px}
+.set-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.set-row:last-child{border-bottom:0}
+.set-row .info{flex:1;min-width:0}
+.set-row .info .n{font-weight:700}
+.set-row .info .e{color:var(--muted);font-size:.85rem;margin-top:2px}
+.set-row .btn{flex:none;padding:8px 14px;text-decoration:none}

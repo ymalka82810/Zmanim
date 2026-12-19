@@ -272,7 +272,7 @@ function termsBody(t){
 }
 function termsHTML(){
   const terms = S.board.terms;
-  return `<div class="sechead"><h2>הנחיות לבעל הקידוש</h2>${isManager()?'<button class="btn sec" data-act="editTerms">עריכה</button>':''}</div>
+  return `<div class="sechead"><h2>הנחיות לבעל הקידוש</h2></div>
     <div class="card">${termsBody(curTerms())}</div>
     ${terms.length > 1 ? `<div class="sechead"><h2>היסטוריית גרסאות</h2></div><div class="card"><div class="list">${terms.map(v=>`
       <button class="li" style="border-inline:0;border-top:0;background:none;text-align:right;width:100%" data-act="termsVer" data-v="${v.version}">
@@ -294,8 +294,7 @@ function manageHTML(){
   return `<div class="sechead"><h2>בקשות לאישור</h2></div><div class="card"><div class="list">${pendHTML}</div></div>
     <div class="card"><h3>רישום ידני או חסימת תאריך</h3><p class="small muted">לחיצה על שבת בלוח פותחת גם פעולות ניהול: רישום בשם משפחה, סימון "קידוש קהילתי" או חסימה.</p>
     <button class="btn sec" data-act="view" data-v="cal">ללוח</button></div>
-    <div class="sechead"><h2>הגדרות</h2></div>
-    <div class="card"><div class="row"><button class="btn sec" data-act="editTerms">עריכת ההנחיות</button><button class="btn sec" data-act="editWording">נוסח ההכרזה על הקידוש</button><a class="btn sec" href="${ACCOUNT_URL}">חברי הקהילה ופרטיה</a></div></div>`;
+    <p class="small muted">הגדרות הקידושים (ההנחיות לבעל הקידוש ונוסח ההכרזה) נמצאות ב<a href="${ACCOUNT_URL}">החשבון שלי</a> ← הגדרות הקהילה.</p>`;
 }
 
 /* ---------- Sheets ---------- */
@@ -705,6 +704,14 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('input', e => { if (e.target.classList?.contains('co-name')) e.target.dataset.auto = '0'; });
 document.addEventListener('keydown',e => { if (e.key === 'Escape' && !$('#sheetWrap').hidden) closeSheet(); });
+
+/* הגדרות הקידושים נפתחות רק מ"החשבון שלי" ← הגדרות הקהילה (account/js/app.js): "settings:terms" או "settings:wording".
+ * רק לגבאי או לרב; לאחרים לא נפתח כלום (וגם השרת דוחה את השמירה) */
+if (window.SiteGo) SiteGo.on('settings', async which => {
+  await SiteGo.waitFor(() => S.board);
+  if (!isManager()) return;
+  if (which === 'wording') wordingSheet(); else editTermsSheet();
+});
 
 /* תוצאת חיפוש (js/menu.js, SiteGo): "day:YYYY-MM-DD" פותח בלוח את השבת או החג, עם הפעולות שאפשר לעשות בהם */
 if (window.SiteGo) SiteGo.on('day', async k => {

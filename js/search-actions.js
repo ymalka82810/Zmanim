@@ -60,8 +60,8 @@ export const ACTIONS = [
   { page: 'kiddush/', title: 'הנחיות לבעל הקידוש', words: 'תקנון כללים', go: '[data-act=view][data-v=terms]|#app .card' },
   { page: 'kiddush/', title: 'התראות קידוש', words: 'הודעות פעמון', go: '[data-act=notes]' },
   { page: 'kiddush/', title: 'בקשות קידוש לאישור', words: 'אישור דחייה ממתין', go: '[data-act=view][data-v=manage]|#app .card', who: 'manager' },
-  { page: 'kiddush/', title: 'עריכת ההנחיות לקידוש', words: 'תקנון', go: '[data-act=view][data-v=manage]|[data-act=editTerms]', who: 'manager' },
-  { page: 'kiddush/', title: 'נוסח ההכרזה על הקידוש', words: 'ניסוח כותרת ע״י', go: '[data-act=view][data-v=manage]|[data-act=editWording]', who: 'manager' },
+  { page: 'account/', title: 'עריכת ההנחיות לקידוש', words: 'תקנון הגדרות קידושים', go: '#setKiddushTerms', who: 'manager' },
+  { page: 'account/', title: 'נוסח ההכרזה על הקידוש', words: 'ניסוח כותרת ע״י הגדרות קידושים', go: '#setKiddushWording', who: 'manager' },
   { page: 'kiddush/', title: 'רישום ידני או חסימת תאריך', words: 'קידוש קהילתי חסימה', go: '[data-act=view][data-v=manage]|.card [data-act=view][data-v=cal]', who: 'manager' },
 
   /* ---------- יומן קהילה ---------- */
@@ -69,7 +69,8 @@ export const ACTIONS = [
 
   /* ---------- קופה ---------- */
   { page: 'gabbai/', title: 'רישום חדש בקופה', words: 'הוספה תרומה הוצאה', go: '#addBtn', who: 'manager' },
-  { page: 'gabbai/', title: 'יתרת פתיחה', words: 'הגדרות קופה', go: '#openSettings', who: 'manager' },
+  { page: 'account/', title: 'יתרת פתיחה בקופה', words: 'הגדרות קופה', go: '#setFund', who: 'manager' },
+  { page: 'account/', title: 'הגדרות לוח הזמנים', words: 'הגדרות הקהילה זמני תפילות עיצוב', go: '#setSchedule', who: 'manager' },
   { page: 'gabbai/', title: 'דוח לאקסל (CSV)', words: 'ייצוא דף חשבון', go: '[data-tab=ledger]|#csv', who: 'manager' },
   { page: 'gabbai/', title: 'דוח PDF', words: 'הדפסה דף חשבון', go: '[data-tab=ledger]|#pdf', who: 'manager' },
   { page: 'gabbai/', title: 'דף חשבון', words: 'עו״ש תנועות יתרה', go: '[data-tab=ledger]|#view table', who: 'manager' },

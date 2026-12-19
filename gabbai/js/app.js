@@ -313,7 +313,6 @@ function render(){
   $("#addBtn").hidden=!manager;
   $("#quickBtn").hidden=!manager||!["home","donations"].includes(tab);
   $("#addBtn").textContent=tab==="campaigns"?"+ מגבית חדשה":"+ רישום חדש";
-  $("#openSettings").hidden=!manager;
   if(stage==="loading"){$("#view").innerHTML=viewMessage("טוען…");return}
   if(stage==="signedOut"){$("#view").innerHTML=viewMessage("כדי לראות את הקופה יש להתחבר עם חשבון Google.",`<button class="btn btn-google" id="signIn">כניסה עם Google</button>`);return}
   if(stage==="noCommunity"){$("#view").innerHTML=viewMessage("עדיין לא הצטרפת לקהילה.",`<a class="btn" href="../account/">לחשבון שלי</a>`);return}
@@ -503,7 +502,9 @@ dform.addEventListener("submit",async e=>{
 
 // ---------- settings ----------
 const sdlg=$("#setDlg"), sform=$("#setForm");
-$("#openSettings").onclick=()=>{sform.openMain.value=settings.openMain||0;sform.openPetty.value=settings.openPetty||0;sdlg.showModal()};
+/* הגדרות הקופה (יתרות פתיחה) נפתחות רק מ"החשבון שלי" ← הגדרות הקהילה: "settings:fund". רק לגבאי או לרב */
+const openSettings=()=>{sform.openMain.value=settings.openMain||0;sform.openPetty.value=settings.openPetty||0;sdlg.showModal()};
+if(window.SiteGo)SiteGo.on("settings",async()=>{await SiteGo.waitFor(()=>stage==="ready");if(isManager())openSettings()});
 sform.addEventListener("click",e=>{if(e.target.closest("[data-close]"))sdlg.close()});
 sform.addEventListener("submit",async e=>{e.preventDefault();try{await putSettings({openMain:parseFloat(sform.openMain.value)||0,openPetty:parseFloat(sform.openPetty.value)||0});sdlg.close();toast("ההגדרות נשמרו")}catch(err){toast(errText(err,"השמירה נכשלה"))}});
 

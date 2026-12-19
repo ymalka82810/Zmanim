@@ -141,6 +141,14 @@ export function startSync({ client, sid, getCfg, hasLocal, apply, toast }) {
 
   return {
     push,
+    /* מסתיים כשאין שמירה בדרך (גם לא שמירה שממתינה בתור), עד timeout. לפני מעבר בין הלוח להגדרות,
+     * שהם עכשיו שני דפים: בלי זה המעבר יכול לקטוע שמירה לקהילה באמצע */
+    idle(timeout = 8000) {
+      const start = Date.now();
+      return new Promise(resolve => (function check(){
+        if ((!busy && !again) || Date.now() - start > timeout) resolve(); else setTimeout(check, 100);
+      })());
+    },
     lighten,
     resolve,
     stop() { stopped = true; unsub(); unsubDesigns(); }

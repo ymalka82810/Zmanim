@@ -15,20 +15,28 @@ const ROOT = new URL('..', document.currentScript.src);
  * דף עם managerOnly מוצג רק לגבאי ולרב. דף עם feature שייך לפיצ'ר שהקהילה צריכה להפעיל (convex/features.ts), ומוצג רק כשהוא ברשימת features של menu:counts */
 const PAGES = [
   { path: '',                   title: 'לוח זמנים', hideForMember: true },
-  { path: 'week/',              title: 'השבוע שלי', feature: 'week' },
+  { path: 'week/',              title: 'יומן', feature: 'week' },
   { path: 'catalog/',           title: 'קטלוג בית הכנסת', feature: 'catalog' },
   { path: 'kiddush/',          title: 'לוח קידושים' },
   { path: 'gabbai/',            title: 'קופת בית הכנסת' },
   { path: 'aliyot/',            title: 'חלוקת עליות', feature: 'aliyot' },
   { path: 'screen/',            title: 'מסך בית הכנסת', managerOnly: true },
   { path: 'account/',           title: 'החשבון שלי' },
-  { path: 'community-calendar/', title: 'יומן קהילה', showForMember: true }
+  { path: 'community-calendar/', title: 'יומן', showForMember: true, mergedInto: 'week/' }
 ];
 const here = location.pathname.replace(/index\.html$/, '');
 const current = PAGES.slice().reverse().find(p => here === new URL(p.path, ROOT).pathname) || PAGES[0];
 
 const css = `
 .sm-bar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:10px;box-sizing:border-box;height:calc(48px + env(safe-area-inset-top,0px));padding:0 max(10px,env(safe-area-inset-right,0px)) 0 max(10px,env(safe-area-inset-left,0px));padding-top:env(safe-area-inset-top,0px);background:#2c4a7c;color:#fff;font-family:"Assistant",Arial,sans-serif;direction:rtl}
+.sm-jtabs{display:flex;gap:6px;max-width:520px;margin:10px auto 0;padding:4px;border:1px solid #d6dce8;border-radius:999px;font-family:"Assistant",Arial,sans-serif;direction:rtl;box-sizing:border-box;width:calc(100% - 24px)}
+.sm-jtabs[hidden]{display:none}
+.sm-jtabs a{flex:1;padding:8px 6px;border-radius:999px;text-align:center;font-weight:700;color:#5d6b82;text-decoration:none}
+.sm-jtabs a[aria-current="page"]{background:#2c4a7c;color:#fff}
+:root[data-theme="dark"] .sm-jtabs{border-color:#2d3440}
+:root[data-theme="dark"] .sm-jtabs a{color:#9ba4b3}
+:root[data-theme="dark"] .sm-jtabs a[aria-current="page"]{background:#8fb0ec;color:#0f1524}
+@media print{.sm-jtabs{display:none!important}}
 .sm-stripe{position:sticky;top:calc(48px + env(safe-area-inset-top,0px));z-index:40;height:6px;background:linear-gradient(90deg,#1e3a63 0%,#ab7f2e 50%,#1e3a63 100%)}
 .sm-btn{display:flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;padding:0;border:0;border-radius:10px;background:none;color:inherit;cursor:pointer;box-shadow:none;transform:none}
 .sm-btn:hover,.sm-btn:focus-visible{background:rgba(255,255,255,.15)}
@@ -213,16 +221,42 @@ function hiddenPage(p, d){
   const member = !!d && d.manager === false;
   if (p.managerOnly) return !(d && d.manager === true);
   if (p.hideForMember) return member;
-  if (p.showForMember) return !member;
+  // יומן הקהילה: גם לגבאי ולרב, כשהוא לשונית ב"יומן" (השבוע שלי)
+  if (p.showForMember) return !member && !weekOn(d);
   return false;
+}
+const weekOn = d => !!d && Array.isArray(d.features) && d.features.includes('week');
+
+/* "השבוע שלי" ו"יומן הקהילה" הם דף אחד במגירה ("יומן") עם שתי לשוניות: שלי / כל הקהילה (journalTabs).
+ * כשהשבוע שלי פעיל, יומן הקהילה לא מופיע במגירה בנפרד, והתגיות שלו נספרות ב"יומן" */
+const pageOf = path => PAGES.find(p => p.path === path);
+function drawerHidden(p, d){
+  if (hiddenPage(p, d)) return true;
+  return !!p.mergedInto && !hiddenPage(pageOf(p.mergedInto), d);
+}
+const JOURNAL = ['week/', 'community-calendar/'];
+let journalBox = null;
+function journalTabs(){
+  if (!JOURNAL.includes(current.path)) return null;
+  const box = document.createElement('nav');
+  box.className = 'sm-jtabs';
+  box.setAttribute('aria-label', 'יומן');
+  box.innerHTML = `<a href="${new URL('week/', ROOT).href}">שלי</a><a href="${new URL('community-calendar/', ROOT).href}">כל הקהילה</a>`;
+  box.querySelectorAll('a').forEach((a, i) => { if (JOURNAL[i] === current.path) a.setAttribute('aria-current', 'page'); });
+  return box;
+}
+function renderJournal(d){
+  if (journalBox) journalBox.hidden = !weekOn(d);
 }
 
 function renderCounts(){
   const d = badges.data || {};
   let total = 0;
+  renderJournal(badges.data);
   for (const l of badges.links){
-    l.a.hidden = hiddenPage(l.page, badges.data);
-    const n = l.a.hidden ? 0 : d[l.path] || 0;
+    l.a.hidden = drawerHidden(l.page, badges.data);
+    const merged = PAGES.filter(p => p.mergedInto === l.path && drawerHidden(p, badges.data) && !hiddenPage(p, badges.data));
+    const n = l.a.hidden ? 0 : merged.reduce((sum, p) => sum + (d[p.path] || 0), d[l.path] || 0);
     total += n;
     l.count.hidden = !n;
     l.count.textContent = n > 99 ? '99+' : String(n);
@@ -443,8 +477,8 @@ function build(){
     count.className = 'sm-count';
     count.hidden = true;
     a.append(label, count);
-    if (p === current) a.setAttribute('aria-current', 'page');
-    a.hidden = hiddenPage(p, known);
+    if (p === current || (current.mergedInto === p.path && drawerHidden(current, known))) a.setAttribute('aria-current', 'page');
+    a.hidden = drawerHidden(p, known);
     main.appendChild(a);
     badges.links.push({ page: p, path: p.path, title: p.title, a, count });
   }
@@ -496,7 +530,9 @@ function build(){
   renderDay();
   loadHebcal();
 
-  document.body.prepend(bar, stripe, dayBox);
+  journalBox = journalTabs();
+  renderJournal(known);
+  document.body.prepend(...[bar, stripe, dayBox, journalBox].filter(Boolean));
   document.body.appendChild(layer);
   pinTop(bar);
   checkGo();

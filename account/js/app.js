@@ -474,6 +474,26 @@ function renderSignedOut(app){
   bindThemeCard(app);
 }
 
+/* ---------- הגדרות הקהילה ----------
+ * כל ההגדרות של הקהילה הפעילה במקום אחד, רק לגבאי ולרב (ובתצוגת משתמש רגיל – לא מוצג). העורכים עצמם נשארים בדפים שלהם
+ * ונפתחים משם דרך SiteGo ("settings:..."), והדפים בודקים שוב שהמשתמש גבאי או רב. השרת בודק הרשאה בכל שמירה */
+const isManagerRole = r => r === 'gabbai' || r === 'rabbi';
+function renderCommunitySettings(activeId){
+  const s = S.synagogues.find(x => x._id === activeId);
+  if (!s || !isManagerRole(s.role)) return '';
+  const go = (path, spec) => window.SiteGo ? SiteGo.href(path, spec) : '../' + path;
+  const row = (title, desc, action) => `<div class="set-row"><div class="info"><div class="n">${title}</div><div class="e">${desc}</div></div>${action}</div>`;
+  return `<div class="sechead"><h2>הגדרות הקהילה</h2></div>
+  <p class="muted small">${esc(s.name)} – רק גבאי ורב רואים את ההגדרות האלה.${S.synagogues.length > 1 ? ' כדי לנהל קהילה אחרת, בחרו אותה ב"הקהילות שלי".' : ''}</p>
+  <div class="card set-list">
+    ${row('פרטי הקהילה וחברים', 'שם ועיר, חברים ותפקידים, הזמנות, פיצ׳רים, עמוד אורחים ומסך בבית הכנסת', '<button class="btn sec" id="setCommunity">פתיחה</button>')}
+    ${row('לוח הזמנים', 'בית הכנסת והמיקום, זמני התפילות, עיצוב הלוח, גופנים, שמירה וגיבוי', `<a class="btn sec" id="setSchedule" href="../?settings">פתיחה</a>`)}
+    ${row('קידושים – הנחיות', 'ההנחיות שבעל הקידוש מאשר בהרשמה', `<a class="btn sec" id="setKiddushTerms" href="${go('kiddush/', 'settings:terms')}">עריכה</a>`)}
+    ${row('קידושים – נוסח ההכרזה', 'השורה הראשונה ו"ע״י" בהכרזה על הקידוש', `<a class="btn sec" id="setKiddushWording" href="${go('kiddush/', 'settings:wording')}">עריכה</a>`)}
+    ${row('קופה – יתרות פתיחה', 'יתרת הפתיחה בעו״ש ובקופה הקטנה', `<a class="btn sec" id="setFund" href="${go('gabbai/', 'settings:fund')}">עריכה</a>`)}
+  </div>`;
+}
+
 /* יום / לילה (js/theme.js): הבחירה נשמרת במכשיר הזה, וחלה על כל הדפים */
 const THEME_CHOICES = [['auto', 'אוטומטי'], ['light', 'יום'], ['dark', 'לילה']];
 function renderThemeCard(){
@@ -627,6 +647,7 @@ function renderSignedIn(app){
       </div>`).join('') + `</div>`;
   }
   html += `<button class="btn sec" id="btnNewSyn">פתיחת קהילה חדשה</button>`;
+  html += renderCommunitySettings(active);
   if (showErrorLogs(me)) html += renderErrorLogs();
   app.innerHTML = html;
   $('#btnSignOut').addEventListener('click', signOut);
@@ -647,6 +668,7 @@ function renderSignedIn(app){
     el.addEventListener('click', () => openDetail(el.dataset.open));
     el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openDetail(el.dataset.open); } });
   });
+  $('#setCommunity')?.addEventListener('click', () => openDetail(active));
   if (showErrorLogs(me)) bindErrorLogs(app);
   if (S.detail) renderDetailSheet();
 }

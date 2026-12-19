@@ -35,6 +35,12 @@ const KINDS = {
 };
 
 /* הפעולות שהמשתמש יכול לעשות: הדף שלהן מוצג לו במגירה, ופעולה של גבאי ורב – רק כשידוע שהוא גבאי או רב */
+/* הגדרות לוח הזמנים נפתחות כדף נפרד (?settings, js/app.js): פעולה שמתחילה בלשונית ההגדרות עוברת לשם */
+function actionHref(a, sid){
+  let page = a.page, go = a.go.replace(/\{sid\}/g, sid);
+  if (page === '' && go.startsWith('#tab-settings|')){ page = '?settings'; go = go.slice('#tab-settings|'.length); }
+  return SiteGo.href(page, 'ui:' + go);
+}
 function searchActions(query){
   const pages = new Set((window.SiteMenu ? SiteMenu.visiblePages() : []).map(p => p.path));
   const role = window.SiteMenu ? SiteMenu.role() : { manager: null };
@@ -42,7 +48,7 @@ function searchActions(query){
   return ACTIONS
     .filter(a => pages.has(a.page) && (a.who !== 'manager' || role.manager === true) && (sid || !a.go.includes('{sid}')))
     .map(a => ({ kind: 'action', title: a.title, sub: '', dateKey: null,
-      href: SiteGo.href(a.page, 'ui:' + a.go.replace(/\{sid\}/g, sid)), score: score(a.title, a.words || '', query) }))
+      href: actionHref(a, sid), score: score(a.title, a.words || '', query) }))
     .filter(a => a.score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, 8);
