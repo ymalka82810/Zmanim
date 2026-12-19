@@ -94,7 +94,9 @@ async function run(onProgress, options){
 
   // שאר הדפים: ברקע, אחרי שמסך הפתיחה כבר נסגר. כשלון כאן לא משפיע על כלום
   const background = [
-    cached('fund:ledger'),
+    // אותו חלון כמו בדף הקופה (defaultSince ב-gabbai/js/app.js), כדי שהתשובה תשב באותו מפתח מטמון
+    // ולא תטען בלי חלון את כל היסטוריית הקופה
+    cached('fund:ledger', { since: (new Date().getFullYear() - 1) + '-01-01' }),
     cached('yahrzeits:list', { today }),
   ];
   if (isManager(syn.role)) background.push(

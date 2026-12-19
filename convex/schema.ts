@@ -398,7 +398,8 @@ export default defineSchema({
     hebrewYear: v.optional(v.number()),
   })
     .index("by_synagogue_date", ["synagogueId", "dateKey"])
-    .index("by_synagogue_user", ["synagogueId", "userId"]),
+    // העליות של חבר לפי תאריך: העלייה האחרונה שלו בלי לקרוא את כל ההיסטוריה (aliyot:board)
+    .index("by_synagogue_user_date", ["synagogueId", "userId", "dateKey"]),
 
   // חיובים לעלייה שנרשמו מראש לתאריך מסוים: חתן, בר מצווה, אבי הבן/הבת, אזכרה שלא ברשימת האזכרות
   aliyahClaims: defineTable({

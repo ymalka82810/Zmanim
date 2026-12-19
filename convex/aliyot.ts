@@ -49,12 +49,18 @@ async function yahrzeitsInWeek(ctx: QueryCtx, synagogueId: Id<"synagogues">, dat
   return out;
 }
 
-async function allAliyot(ctx: QueryCtx, synagogueId: Id<"synagogues">) {
+/** העליות בטווח תאריכים [from, to) */
+async function aliyotBetween(ctx: QueryCtx, synagogueId: Id<"synagogues">, from: string, to: string) {
   return await ctx.db
     .query("aliyot")
-    .withIndex("by_synagogue_date", (q) => q.eq("synagogueId", synagogueId))
+    .withIndex("by_synagogue_date", (q) => q.eq("synagogueId", synagogueId).gte("dateKey", from).lt("dateKey", to))
     .collect();
 }
+
+/** כמה עליות אחרונות להצגה ב"נרשמו לאחרונה" */
+const RECENT = 150;
+/** טווח הימים סביב התאריך שבו מחזירים את התאריכים שנרשמו בהם עליות, לדפדוף לפני ואחרי (aliyot/js/app.js stepKey) */
+const DATES_AROUND = 60;
 
 const givenView = (a: Doc<"aliyot">) => ({
   _id: a._id, dateKey: a.dateKey, aliyah: a.aliyah, userId: a.userId ?? null, name: a.name,
@@ -80,7 +86,6 @@ export const board = query({
       synagogue: { name: synagogue?.name ?? "", city: synagogue?.city ?? "", il: synagogue?.il ?? true },
       reasons: REASONS,
     };
-    const aliyot = await allAliyot(ctx, args.synagogueId);
     const claimsOfDate = await ctx.db
       .query("aliyahClaims")
       .withIndex("by_synagogue_date", (q) => q.eq("synagogueId", args.synagogueId).eq("dateKey", args.dateKey))
@@ -95,14 +100,21 @@ export const board = query({
       return {
         ...base,
         manager: false as const,
-        mine: aliyot.filter((a) => a.userId === userId).sort((a, b) => (a.dateKey < b.dateKey ? 1 : -1)).map(givenView),
+        mine: (await ctx.db
+          .query("aliyot")
+          .withIndex("by_synagogue_user_date", (q) => q.eq("synagogueId", args.synagogueId).eq("userId", userId))
+          .order("desc")
+          .collect()).map(givenView),
         myClaims: futureClaims
           .filter((c) => c.userId === userId)
           .map((c) => ({ _id: c._id, dateKey: c.dateKey, reason: c.reason, reasonLabel: REASONS[c.reason as Reason] ?? c.reason, note: c.note })),
       };
     }
 
-    const given = aliyot.filter((a) => a.dateKey === args.dateKey);
+    const given = await ctx.db
+      .query("aliyot")
+      .withIndex("by_synagogue_date", (q) => q.eq("synagogueId", args.synagogueId).eq("dateKey", args.dateKey))
+      .collect();
     const givenUsers = new Set(given.map((a) => a.userId).filter((u) => u !== undefined));
     const givenNames = new Set(given.map((a) => a.name));
     const isGiven = (u: Id<"users"> | undefined, name: string) => (u ? givenUsers.has(u) : givenNames.has(name));
@@ -136,24 +148,33 @@ export const board = query({
       .query("memberships")
       .withIndex("by_synagogue", (q) => q.eq("synagogueId", args.synagogueId))
       .collect();
-    // מעבר יחיד על העליות במקום שני סינונים לכל חבר
+    // עליות השנה האחרונה בשאילתה אחת; העלייה האחרונה של מי שלא עלה השנה – שאילתה קטנה לכל חבר כזה,
+    // במקום לקרוא את כל ההיסטוריה (ולהריץ מחדש את כל השאילתה על כל עלייה ישנה שנרשמת)
     const stats = new Map<Id<"users">, { last: string; countYear: number }>();
-    for (const a of aliyot) {
-      if (!a.userId || a.dateKey >= args.dateKey) {
+    for (const a of await aliyotBetween(ctx, args.synagogueId, since, args.dateKey)) {
+      if (!a.userId) {
         continue;
       }
       const s = stats.get(a.userId);
       if (s === undefined) {
-        stats.set(a.userId, { last: a.dateKey, countYear: a.dateKey >= since ? 1 : 0 });
+        stats.set(a.userId, { last: a.dateKey, countYear: 1 });
       } else {
+        s.countYear++;
         if (a.dateKey > s.last) {
           s.last = a.dateKey;
         }
-        if (a.dateKey >= since) {
-          s.countYear++;
-        }
       }
     }
+    await Promise.all(memberships.filter((m) => !stats.has(m.userId)).map(async (m) => {
+      const last = await ctx.db
+        .query("aliyot")
+        .withIndex("by_synagogue_user_date", (q) => q.eq("synagogueId", args.synagogueId).eq("userId", m.userId).lt("dateKey", since))
+        .order("desc")
+        .first();
+      if (last !== null) {
+        stats.set(m.userId, { last: last.dateKey, countYear: 0 });
+      }
+    }));
     const members = await Promise.all(memberships.map(async (m) => {
       const s = stats.get(m.userId);
       return {
@@ -174,8 +195,15 @@ export const board = query({
       chiyuvim,
       members,
       // כל התאריכים שנרשמו בהם עליות, לדפדוף בין ימים גם כשאינם שבת או יום קריאה קבוע
-      aliyotDates: [...new Set(aliyot.map((a) => a.dateKey))],
-      recent: aliyot.sort((a, b) => (a.dateKey < b.dateKey ? 1 : a.dateKey > b.dateKey ? -1 : b.createdAt - a.createdAt)).slice(0, 150).map(givenView),
+      // (רק בטווח DATES_AROUND ימים סביב התאריך, שזה כל מה שהדפדוף בודק)
+      aliyotDates: [...new Set((await aliyotBetween(ctx, args.synagogueId, addDays(args.dateKey, -DATES_AROUND), addDays(args.dateKey, DATES_AROUND + 1))).map((a) => a.dateKey))],
+      recent: (await ctx.db
+        .query("aliyot")
+        .withIndex("by_synagogue_date", (q) => q.eq("synagogueId", args.synagogueId))
+        .order("desc")
+        .take(RECENT))
+        .sort((a, b) => (a.dateKey < b.dateKey ? 1 : a.dateKey > b.dateKey ? -1 : b.createdAt - a.createdAt))
+        .map(givenView),
     };
   },
 });
