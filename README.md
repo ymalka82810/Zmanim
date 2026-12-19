@@ -59,7 +59,7 @@ npm start          # האתר ב-http://localhost:8080
 
 ## פרסום באינטרנט (GitHub Pages, חינם)
 
-ב-GitHub: **Settings ← Pages ← Source: Deploy from a branch ← main / (root)**. אחרי דקה האתר זמין בכתובת
+ב-GitHub: **Settings ← Pages ← Source: GitHub Actions**. האתר (`.github/workflows/pages-deploy.yml`) וצד השרת ב-Convex (`.github/workflows/convex-deploy.yml`) מתפרסמים רק אחרי שהבדיקות (Tests) עברו על push ל-main. אחרי דקה האתר זמין בכתובת
 `https://<שם-המשתמש>.github.io/Zmanim/`.
 
 אחרי שינוי בקבצי האתר, ולפני commit/deploy, מריצים:

@@ -1,8 +1,11 @@
 name: Deploy Convex
 
-# בכל push ל-main, וגם ידנית מלשונית Actions עם "Run workflow".
+# אחרי שה-workflow "Tests" עבר בהצלחה על push ל-main (כל ארבעת החלקים), וגם ידנית מלשונית Actions
+# עם "Run workflow". כך קוד שהבדיקות שלו נכשלו לא מגיע לשרת החי.
 on:
-  push:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -15,11 +18,15 @@ permissions:
 
 jobs:
   deploy:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-24.04
     env:
       CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
     steps:
+      # בדיוק הגרסה שהבדיקות עברו עליה (ולא מה שנדחף ל-main מאז)
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - uses: actions/setup-node@v5
         with:

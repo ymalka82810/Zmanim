@@ -1,0 +1,45 @@
+name: Deploy site (GitHub Pages)
+
+# האתר מתפרסם רק אחרי שה-workflow "Tests" עבר בהצלחה על push ל-main, וגם ידנית מלשונית Actions.
+# כדי שזה יחליף את הפרסום האוטומטי מהענף, ב-GitHub: Settings ← Pages ← Source: GitHub Actions.
+on:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      # האתר הוא התיקייה כולה, בלי קבצי הפיתוח (כמו בפרסום מהענף, שמפרסם את שורש המאגר)
+      - name: Prepare the site
+        run: |
+          mkdir -p "$RUNNER_TEMP/site"
+          tar --exclude=./.git --exclude=./.github --exclude=./node_modules --exclude=./android --exclude=./test --exclude=./tools -cf - . | tar -xf - -C "$RUNNER_TEMP/site"
+          touch "$RUNNER_TEMP/site/.nojekyll"
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+      - id: deployment
+        uses: actions/deploy-pages@v4
