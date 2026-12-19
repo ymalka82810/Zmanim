@@ -25,6 +25,9 @@ jobs:
 
       - uses: android-actions/setup-android@v4
 
+      # שומר בין ריצות את Gradle עצמו, את הספריות שהורדו ואת תוצאות הקומפילציה, כך שבנייה חוזרת לא מורידה ומקמפלת הכל מאפס
+      - uses: gradle/actions/setup-gradle@v4
+
       # אסור לייצר כאן מפתח חדש: מפתח אחר = אי אפשר להתקין מעל הגרסה הקודמת.
       - name: Restore the signing key
         env:

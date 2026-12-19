@@ -1,6 +1,12 @@
 apply plugin: 'com.android.application'
 
 android {
+    // בדיקת lint האוטומטית בכל בניית release מאריכה את הבנייה (גם ב-GitHub) ולא עוצרת אף בעיה שקרתה לנו.
+    // אפשר להריץ אותה ידנית: ./gradlew lint
+    lint {
+        checkReleaseBuilds false
+    }
+
     namespace = "com.zmanim.luach"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
