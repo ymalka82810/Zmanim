@@ -91,24 +91,26 @@ export const board = query({
       .withIndex("by_synagogue_date", (q) => q.eq("synagogueId", args.synagogueId).eq("dateKey", args.dateKey))
       .collect();
 
+    // העליות והחיובים של המשתמש עצמו. גם גבאי ורב מקבלים אותם, כי ב"מצב משתמש" (js/menu.js SiteView.mask)
+    // הדף מציג להם את תצוגת החבר (memberHTML) על אותה תשובה
+    const today = todayKey();
+    const futureClaims = await ctx.db
+      .query("aliyahClaims")
+      .withIndex("by_synagogue_date", (q) => q.eq("synagogueId", args.synagogueId).gte("dateKey", today))
+      .collect();
+    const own = {
+      mine: (await ctx.db
+        .query("aliyot")
+        .withIndex("by_synagogue_user_date", (q) => q.eq("synagogueId", args.synagogueId).eq("userId", userId))
+        .order("desc")
+        .collect()).map(givenView),
+      myClaims: futureClaims
+        .filter((c) => c.userId === userId)
+        .map((c) => ({ _id: c._id, dateKey: c.dateKey, reason: c.reason, reasonLabel: REASONS[c.reason as Reason] ?? c.reason, note: c.note })),
+    };
+
     if (!isManager(membership.role)) {
-      const today = todayKey();
-      const futureClaims = await ctx.db
-        .query("aliyahClaims")
-        .withIndex("by_synagogue_date", (q) => q.eq("synagogueId", args.synagogueId).gte("dateKey", today))
-        .collect();
-      return {
-        ...base,
-        manager: false as const,
-        mine: (await ctx.db
-          .query("aliyot")
-          .withIndex("by_synagogue_user_date", (q) => q.eq("synagogueId", args.synagogueId).eq("userId", userId))
-          .order("desc")
-          .collect()).map(givenView),
-        myClaims: futureClaims
-          .filter((c) => c.userId === userId)
-          .map((c) => ({ _id: c._id, dateKey: c.dateKey, reason: c.reason, reasonLabel: REASONS[c.reason as Reason] ?? c.reason, note: c.note })),
-      };
+      return { ...base, ...own, manager: false as const };
     }
 
     const given = await ctx.db
@@ -190,6 +192,7 @@ export const board = query({
 
     return {
       ...base,
+      ...own,
       manager: true as const,
       given: given.sort((a, b) => a.createdAt - b.createdAt).map(givenView),
       chiyuvim,
