@@ -412,7 +412,8 @@ function versionBox(){
       const found = native ? await (await appUpdater()).check(true) : await siteUpdate();
       msg.textContent = found ? 'נמצאה גרסה חדשה' : 'זו הגרסה האחרונה';
     } catch (e) {
-      msg.textContent = 'לא ניתן לבדוק עכשיו. בדקו את החיבור לאינטרנט.';
+      msg.textContent = e && e.message === 'signed-out' ? 'עדכונים זמינים רק אחרי כניסה לחשבון.'
+        : 'לא ניתן לבדוק עכשיו. בדקו את החיבור לאינטרנט.';
     } finally {
       btn.disabled = false;
       show();

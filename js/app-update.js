@@ -67,8 +67,8 @@ async function install(update){
   try {
     await call('downloadAndInstall', { url: update.url });
   } catch (e) {
-    const msg = ERRORS[e && e.message];
-    if (msg && window.SiteDialog) SiteDialog.alert(msg);
+    const msg = ERRORS[e && e.message] || 'העדכון נכשל' + (e && e.message ? ' (' + e.message + ')' : '') + '. נסו שוב.';
+    if (window.SiteDialog) SiteDialog.alert(msg); else alert(msg);
   } finally {
     Promise.resolve(listener).then(l => l && l.remove());
     panel.remove();
@@ -78,7 +78,11 @@ async function install(update){
 /* manual: מהכפתור "בדיקת עדכונים" בתפריט (js/menu.js) – מתעלם מ"אחר כך", וזורק שגיאה כשאין רשת.
  * מחזירה true כשנמצאה גרסה חדשה */
 async function check(manual){
-  if (!(window.SiteAuth && SiteAuth.isAuthenticated())) return false;
+  if (!(window.SiteAuth && SiteAuth.isAuthenticated())){
+    // העדכונים ניתנים רק למשתמש מחובר; בבדיקה ידנית אומרים את זה במקום "זו הגרסה האחרונה"
+    if (manual) throw new Error('signed-out');
+    return false;
+  }
   const state = read(), now = Date.now();
   let update;
   try { update = await findUpdate(); } catch (e) { if (manual) throw e; return false; } // בלי אינטרנט – ננסה בפתיחה הבאה
