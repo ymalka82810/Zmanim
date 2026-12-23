@@ -248,7 +248,7 @@ function returnUrl(redirectTo){
 }
 
 /* קישור שנשלח לאחרים (הזמנה, אירוע ביומן) מצביע על האתר הציבורי, כי כתובת localhost של האפליקציה לא תיפתח אצלם */
-const PUBLIC_SITE = 'https://ymalka82810.github.io/Zmanim/';
+const PUBLIC_SITE = 'https://malka-zmanim.web.app/';
 function publicUrl(url){
   url = url || location.href;
   if (!isNativeApp() || !url.startsWith(location.origin + '/')) return url;

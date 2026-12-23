@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { internalAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { roleValidator } from "./roles";
+import { PUBLIC_SITE } from "./site";
 
 const ROLE_LABELS: Record<string, string> = {
   gabbai: "גבאי",
@@ -33,8 +34,7 @@ export const sendInvitationEmail = internalAction({
       return;
     }
     const from = process.env.RESEND_FROM_EMAIL ?? "onboarding@resend.dev";
-    const siteUrl = process.env.SITE_URL ?? "";
-    const accountUrl = `${siteUrl}/Zmanim/account/`;
+    const accountUrl = `${PUBLIC_SITE}/account/`;
     const roleLabel = ROLE_LABELS[args.role] ?? args.role;
 
     const html = `

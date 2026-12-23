@@ -1,0 +1,61 @@
+name: Deploy site (Firebase Hosting)
+
+# פרסום האתר ל-Firebase Hosting (פרויקט malka-apps, האתר ב-firebase.json): https://malka-zmanim.web.app
+# בלי מפתח שמור: גוגל סומכת ישירות על ההרצות של המאגר הזה מ-main (Workload Identity Federation), ונותנת להן לפעול
+# בשם github-hosting@malka-apps, חשבון שיכול רק לפרסם אתרים.
+# רץ רק אחרי שה-workflow "Tests" עבר בהצלחה על push ל-main, וגם ידנית מלשונית Actions.
+# הכתובת הקודמת (pages-deploy.yml) ממשיכה להתפרסם במקביל עד שנחליט לסגור אותה.
+on:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: firebase-site
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0   # כל ההיסטוריה, למספר הגרסה
+
+      # מספר גרסה X.Y.Z לאתר (מוצג בתפריט): 1.0.N, כש-N הוא מספר ה-commits ששינו את sw.js, כלומר את קבצי האתר.
+      # הוא נכתב לשם המטמון (luach-1.0.N-<hash>), ולכן לא משתנה כשמשנים רק את השרת או את המסמכים, והמשתמשים לא מורידים את האתר מחדש סתם
+      - name: Stamp the site version
+        run: |
+          n=$(git rev-list --count HEAD -- sw.js)
+          sed -i -E "s/const CACHE = 'luach-([0-9a-f]+)';/const CACHE = 'luach-1.0.$n-\1';/" sw.js
+          grep -q "const CACHE = 'luach-1.0.$n-" sw.js || { echo "::error::Could not stamp the version into sw.js"; exit 1; }
+          echo "### Site version 1.0.$n" >> "$GITHUB_STEP_SUMMARY"
+
+      # האתר הוא התיקייה כולה, בלי קבצי הפיתוח
+      - name: Prepare the site
+        run: |
+          mkdir -p "$RUNNER_TEMP/site"
+          tar --exclude=./.git --exclude=./.github --exclude=./node_modules --exclude=./android --exclude=./test --exclude=./tools --exclude=./convex --exclude=./docs --exclude=./firebase.json --exclude=./.firebaserc --exclude=./.claude -cf - . | tar -xf - -C "$RUNNER_TEMP/site"
+          mv "$RUNNER_TEMP/site" site
+
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/141711225817/locations/global/workloadIdentityPools/github/providers/repos
+          service_account: github-hosting@malka-apps.iam.gserviceaccount.com
+
+      - name: Deploy to Firebase Hosting
+        run: |
+          SITE=$(jq -r .hosting.site firebase.json)
+          npx --yes firebase-tools@16 hosting:sites:get "$SITE" --project malka-apps --non-interactive >/dev/null 2>&1 \
+            || npx --yes firebase-tools@16 hosting:sites:create "$SITE" --project malka-apps --non-interactive
+          npx --yes firebase-tools@16 deploy --only hosting --project malka-apps --non-interactive
+          echo "### https://$SITE.web.app" >> "$GITHUB_STEP_SUMMARY"

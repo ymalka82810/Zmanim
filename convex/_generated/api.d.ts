@@ -38,6 +38,7 @@ import type * as schedules from "../schedules.js";
 import type * as search from "../search.js";
 import type * as shabbat from "../shabbat.js";
 import type * as silverPrice from "../silverPrice.js";
+import type * as site from "../site.js";
 import type * as specialDonations from "../specialDonations.js";
 import type * as storage from "../storage.js";
 import type * as synagogues from "../synagogues.js";
@@ -85,6 +86,7 @@ declare const fullApi: ApiFromModules<{
   search: typeof search;
   shabbat: typeof shabbat;
   silverPrice: typeof silverPrice;
+  site: typeof site;
   specialDonations: typeof specialDonations;
   storage: typeof storage;
   synagogues: typeof synagogues;

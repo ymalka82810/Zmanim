@@ -57,10 +57,13 @@ npm start          # האתר ב-http://localhost:8080
 
 לא מספיק לפתוח את `index.html` בלחיצה כפולה, כי הדפדפן לא טוען מודולים של JavaScript מקבצים מקומיים. צריך את השרת הקטן שב-`tools/serve.js`, והוא לא דורש התקנה של שום חבילה.
 
-## פרסום באינטרנט (GitHub Pages, חינם)
+## פרסום באינטרנט (Firebase Hosting)
 
-ב-GitHub: **Settings ← Pages ← Source: GitHub Actions**. האתר (`.github/workflows/pages-deploy.yml`) וצד השרת ב-Convex (`.github/workflows/convex-deploy.yml`) מתפרסמים רק אחרי שהבדיקות (Tests) עברו על push ל-main. אחרי דקה האתר זמין בכתובת
-`https://<שם-המשתמש>.github.io/Zmanim/`.
+האתר: https://malka-zmanim.web.app
+
+האתר (`.github/workflows/firebase-site.yml`) וצד השרת ב-Convex (`.github/workflows/convex-deploy.yml`) מתפרסמים רק אחרי שהבדיקות (Tests) עברו על push ל-main. אין מפתח של גוגל בגיטהאב: גוגל סומכת ישירות על ההרצות של המאגר מ-`main` (Workload Identity Federation).
+
+הכתובת הקודמת, `https://ymalka82810.github.io/Zmanim/`, עדיין פעילה ומתעדכנת במקביל (`.github/workflows/pages-deploy.yml`, ‏Settings ← Pages ← Source: GitHub Actions). הכניסה עם גוגל מותרת משתיהן (`convex/auth.ts`).
 
 אחרי שינוי בקבצי האתר, ולפני commit/deploy, מריצים:
 
